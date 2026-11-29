@@ -298,7 +298,7 @@ Esquema Final Super Simples (KISS) das Entradas
 ---
 
 ## 2. O QUE JÁ ESTÁ CONCLUÍDO & COMPILADO (`v0.0.3-drivers-and-captains-log`)
-- [x] **Booter & Enigma Estelar (`Form1.cs` + `StargateChevronAuth.cs`):**
+- [ ] **Booter & Enigma Estelar (`Form1.cs` + `StargateChevronAuth.cs`):**
   - [x] Arranque 100% verde (`[OK] Integrity OK: 3 core files verified`), montagem de `SpecialFolders` (`Documents`, `Music`, `Videos`, `Desktop`), cultura `pt-PT` (`EUR €`, `+351`, `UTF-8`, IP local) e proteção contra sobrescrita de `data/sistema.sqlite`.
   - [x] Sequência Stargate de 9 Chevrons + Ponto de Origem no login e transição instantânea para o `Desktop` sem piscar o fundo.
 - [x] **Núcleo de Drivers (`Hydra.Kernel`):**
@@ -347,8 +347,12 @@ Esquema Final Super Simples (KISS) das Entradas
 
 ### Fase 2: Workspace, Domínios & Limpeza
 - [x] Limpeza do repositório (`.gitignore`, remoção de `.sqbpro` e ficheiros órfãos do `.csproj`)
-- [ ] Ligar os 6 botões da Sidebar (`SISTEMA`, `SAÚDE`, `FINANÇAS`, `HABITAÇÃO`, `ALIMENTAÇÃO`, `EDUCAÇÃO`) no `Desktop.cs`
-- [ ] **`ALIMENTAÇÃO` (`PantryKeelixView.cs`):** CRUD limpo inspirado no tutorial *Marco Man* (`DataGridView` + Adicionar/Atualizar/Remover/Limpar) adaptado a Despensa, Fichas Técnicas (*O Beiças*), margem de desperdício/quebra e Lista de Reposição Keelix
-- [ ] **`FINANÇAS`:** Conta corrente em `EUR €` com cálculo automático de Saldo Transitado e anexo de faturas
-- [ ] **`SAÚDE` & `EDUCAÇÃO`:** Processo Odontologia SNS (`Cheque-Dentista`) + Árvore de capítulos e datilografia
+- [x] Ligar os 6 botões da Sidebar (`SISTEMA`, `SAÚDE`, `FINANÇAS`, `HABITAÇÃO`, `ALIMENTAÇÃO`, `EDUCAÇÃO`) no `Desktop.cs`
+- [x] **`ALIMENTAÇÃO` (`PantryKeelixView.cs`):** CRUD limpo inspirado no tutorial *Marco Man* (`DataGridView` + Adicionar/Atualizar/Remover/Limpar) adaptado a Despensa, Fichas Técnicas (*O Beiças*), margem de desperdício/quebra e Lista de Reposição Keelix
+- [x] **`FINANÇAS`:** Conta corrente em `EUR €` com cálculo automático de Saldo Transitado e anexo de faturas
+- [x] **`SAÚDE` & `EDUCAÇÃO`:** Processo Odontologia SNS (`Cheque-Dentista`) + Árvore de capítulos e datilografia
 - [ ] **Heraclitus LockScreen & WebView Portal:** Ecrã de bloqueio filosófico e integração do frontend web
+
+
+- [x] **Auto-reparação de Áudio (`IntegrityService.cs`):** Salvaguardar e restaurar automaticamente `we_are_connected.mp3` e `cylon_command.mp3` entre `OneDrive\Videos\Moods` e `data\vault\audio\` (ou `D:\HydraBackups\`) caso algum ficheiro seja apagado
+
