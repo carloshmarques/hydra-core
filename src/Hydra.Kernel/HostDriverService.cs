@@ -18,6 +18,8 @@ namespace Hydra.Kernel
         public string ActiveDataDir { get; private set; }
         public string DefaultsPath => Path.Combine(ActiveDataDir, "defaults.cfg");
         public string HostJsonPath => Path.Combine(ActiveDataDir, "host.json");
+        public string RepoRoot { get; private set; }
+
         public string SqlitePath => Path.Combine(ActiveDataDir, "sistema.sqlite");
 
         public HostDriverService()
@@ -28,6 +30,8 @@ namespace Hydra.Kernel
         private void ResolveDirectories()
         {
             string repoRoot = FindRepoRoot();
+            RepoRoot = repoRoot ?? AppContext.BaseDirectory;
+
             if (!string.IsNullOrEmpty(repoRoot))
             {
                 TemplateDir = Path.Combine(repoRoot, "_data");

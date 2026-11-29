@@ -1046,11 +1046,10 @@ namespace Hydra
         }
         private void WriteGitBashWelcome(string user)
         {
-            AppendBashColored(user + "@" + Environment.MachineName + " ", Color.FromArgb(232, 92, 214));
-            AppendBashColored("HYDRA64 ", Color.MediumVioletRed);
-            AppendBashColored("~/core $ ", Color.Gold);
-            AppendBashColored("Type 'help' for CLI commands (status, drives, vss, backup, log, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(150, 165, 185));
+            AppendBashColored($"[HYDRA CLI // {user}@{Environment.MachineName}] ", Color.FromArgb(95, 195, 225));
+            AppendBashColored("Type 'help' for commands (status, drives, vss, backup, log, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(165, 178, 195));
         }
+
         private void TxtBashInput_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -1187,6 +1186,8 @@ namespace Hydra
             }
             return bmp;
         }
+        private string _activeDomain = "SISTEMA";
+
         private void BuildSidebarNavigation()
         {
             _navStack = new FlowLayoutPanel
@@ -1198,11 +1199,13 @@ namespace Hydra
                 BackColor = Color.Transparent,
                 Padding = new Padding(0, 10, 0, 0)
             };
+
             var lblSection = new Label
             {
                 Name = "lblNavSection",
                 Text = "CONTROL PANEL // DOMAINS",
                 Font = new Font("Consolas", 8F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(140, 155, 175),
                 AutoSize = false,
                 Width = 198,
                 Height = 20,
@@ -1210,18 +1213,112 @@ namespace Hydra
                 Margin = new Padding(2, 0, 0, 6)
             };
             _navStack.Controls.Add(lblSection);
+
             string[] navItems = { "SISTEMA", "SAUDE", "FINANCAS", "HABITACAO", "ALIMENTACAO", "EDUCACAO" };
+
             for (int i = 0; i < navItems.Length; i++)
             {
-                string item = navItems[i];
-                Button btn = CreateFlatNavButton(item, isActive: i == 0, (s, e) =>
+                string domain = navItems[i];
+                Button btn = CreateFlatNavButton(domain, isActive: domain == _activeDomain, (s, e) =>
                 {
-                    _events.Record("NAV_DOMAIN", "Domain button clicked: " + item);
+                    NavigateToDomain(domain);
                 });
+                btn.Tag = domain;
                 _navStack.Controls.Add(btn);
             }
+
             _pnlSidebar.Controls.Add(_navStack);
         }
+
+        private void NavigateToDomain(string domain)
+        {
+            _activeDomain = domain;
+            _events.Record("NAV_DOMAIN", $"Domain switched to: {domain}");
+
+            // Atualiza o estado visual dos botões da sidebar
+            foreach (Control ctrl in _navStack.Controls)
+            {
+                if (ctrl is Button btn && btn.Tag is string tagDomain)
+                {
+                    bool active = tagDomain.Equals(domain, StringComparison.OrdinalIgnoreCase);
+                    btn.BackColor = active ? Color.FromArgb(24, 34, 48) : Color.FromArgb(12, 16, 22);
+                    btn.ForeColor = active ? Color.FromArgb(95, 195, 225) : Color.FromArgb(180, 192, 210);
+                }
+            }
+
+            // Encaminha para a view correspondente no painel central
+            switch (domain)
+            {
+                case "SISTEMA":
+                    // Volta ao painel principal / Captain's Log
+                    _pnlWorkspaceOutlet.Controls.Clear();
+                    BuildHeroContent(); 
+                    break;
+
+                case "ALIMENTACAO":
+                    // Próximo passo: montar PantryKeelixView
+                    MountWorkspaceView(new PantryKeelixView(_events));
+                    break;
+
+                case "FINANCAS":
+                    MountDomainPlaceholder("DOM_FIN // CONTA CORRENTE & TALÕES (EUR €)", "Gestão financeira, talões e saldo transitado.");
+                    break;
+
+                case "SAUDE":
+                    MountDomainPlaceholder("DOM_SAUDE // PROCESSO CLÍNICO & CHEQUE-DENTISTA", "Registos SNS, medicação e agenda médica.");
+                    break;
+
+                case "HABITACAO":
+                    MountDomainPlaceholder("DOM_HAB // HABITAÇÃO, MANUTENÇÃO & UTILIDADES", "Contratos, leituras e inventário doméstico.");
+                    break;
+
+                case "EDUCACAO":
+                    MountDomainPlaceholder("DOM_EDUC // ESTUDO, DATILOGRAFIA & CÓDIGO", "Capítulos de aprendizagem e exercícios.");
+                    break;
+            }
+        }
+
+        private void MountWorkspaceView(UserControl view)
+        {
+            _pnlWorkspaceOutlet.Controls.Clear();
+            view.Dock = DockStyle.Fill;
+            _pnlWorkspaceOutlet.Controls.Add(view);
+        }
+
+        private void MountDomainPlaceholder(string headerTitle, string description)
+        {
+            var panel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(10, 12, 16),
+                Padding = new Padding(24)
+            };
+
+            var lblTitle = new Label
+            {
+                Text = headerTitle,
+                Font = new Font("Consolas", 13F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(95, 195, 225),
+                AutoSize = true,
+                Location = new Point(24, 24)
+            };
+
+            var lblDesc = new Label
+            {
+                Text = description,
+                Font = new Font("Consolas", 10F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(170, 182, 198),
+                AutoSize = true,
+                Location = new Point(24, 58)
+            };
+
+            panel.Controls.Add(lblTitle);
+            panel.Controls.Add(lblDesc);
+
+            _pnlWorkspaceOutlet.Controls.Clear();
+            _pnlWorkspaceOutlet.Controls.Add(panel);
+        }
+
         private Button CreateFlatNavButton(string labelText, bool isActive, EventHandler onClick)
         {
             var btn = new Button
