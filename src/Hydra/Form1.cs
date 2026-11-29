@@ -1,8 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Windows.Forms;
 using Hydra.Kernel;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Hydra
 {
@@ -155,16 +160,35 @@ namespace Hydra
         private void OnTerminalLoginSucceeded(string username)
         {
             _authenticatedUser = string.IsNullOrWhiteSpace(username) ? "carlo" : username.Trim();
-            string displayUser = char.ToUpper(_authenticatedUser[0]) + _authenticatedUser.Substring(1);
+            string displayUser = _authenticatedUser.Substring(0, 1).ToUpperInvariant() + _authenticatedUser.Substring(1);
 
-            // Sequência Stargate: 9 Chevrons + Ponto de Origem triangulando velocidade da luz, estrelas âncora e IP local
             StargateAuthResult auth = _stargate.EngageDialSequence(_authenticatedUser, _authenticatedUser);
             _session.LogEvent("STARGATE_LOCK", $"Token={auth.StellarSessionToken} | Origin={auth.OriginCoordinate}");
             _events.Record("SYS_STARGATE_OPEN", $"Event horizon locked for {displayUser} [{auth.StellarSessionToken}]");
 
-            _voice.SpeakAsync($"Chevron 7 locked. Point of origin engaged. Welcome back, {displayUser}.", interruptCurrent: true);
+            var mediaDriver = new MediaCuratorDriver();
+            string moodsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Videos", "Moods");
+            string voivodSample = File.Exists(Path.Combine(moodsDir, "we_are_connected.mp3"))
+                ? Path.Combine(moodsDir, "we_are_connected.mp3")
+                : mediaDriver.ResolveSoundAssetPath("we_are_connected.mp3");
+            string cylonMp3 = File.Exists(Path.Combine(moodsDir, "cylon_command.mp3"))
+                ? Path.Combine(moodsDir, "cylon_command.mp3")
+                : mediaDriver.ResolveSoundAssetPath("cylon_command.mp3");
 
-            var mountTimer = new Timer { Interval = 1650 };
+
+            if (!string.IsNullOrEmpty(voivodSample) && File.Exists(voivodSample))
+            {
+                PlayAudioChainAsync(voivodSample, cylonMp3);
+            }
+            else
+            {
+                _voice.SpeakAsync("Chevron 7 locked. Point of origin engaged. We are connected.", interruptCurrent: true);
+                if (!string.IsNullOrEmpty(cylonMp3) && File.Exists(cylonMp3))
+                    PlayAudioChainAsync(cylonMp3, null);
+            }
+
+            var mountTimer = new System.Windows.Forms.Timer { Interval = 2200 };
+
             mountTimer.Tick += (s, e) =>
             {
                 mountTimer.Stop();
@@ -172,6 +196,70 @@ namespace Hydra
                 MountDesktopView();
             };
             mountTimer.Start();
+        }
+
+        [DllImport("winmm.dll", CharSet = CharSet.Auto)]
+        private static extern int mciSendString(string command, StringBuilder buffer, int bufferSize, IntPtr hwndCallback);
+
+        private static void PlayAudioChainAsync(string firstMp3, string secondMp3)
+        {
+            var t = new Thread(() =>
+            {
+                PlayMp3OnStaThread(firstMp3);
+                if (!string.IsNullOrEmpty(secondMp3) && File.Exists(secondMp3))
+                {
+                    PlayMp3OnStaThread(secondMp3);
+                }
+            });
+            t.SetApartmentState(ApartmentState.STA);
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        private static void PlayMp3OnStaThread(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return;
+            try
+            {
+                var player = new System.Windows.Media.MediaPlayer();
+                bool finished = false;
+                player.MediaEnded += (s, e) => finished = true;
+                player.MediaFailed += (s, e) => finished = true;
+
+                player.Open(new Uri(filePath, UriKind.Absolute));
+                player.Volume = 1.0;
+                player.Play();
+
+                DateTime timeout = DateTime.Now.AddSeconds(15);
+                while (!finished && DateTime.Now < timeout)
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(50);
+                }
+
+                player.Close();
+            }
+            catch { }
+        }
+
+
+        private static void PlaySingleMp3Blocking(string filePath, string alias)
+        {
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return;
+            try
+            {
+                mciSendString($"close {alias}", null, 0, IntPtr.Zero);
+                mciSendString($"open \"{filePath}\" type mpegvideo alias {alias}", null, 0, IntPtr.Zero);
+
+                var lenBuf = new StringBuilder(64);
+                mciSendString($"status {alias} length", lenBuf, lenBuf.Capacity, IntPtr.Zero);
+                int.TryParse(lenBuf.ToString(), out int durationMs);
+
+                mciSendString($"play {alias}", null, 0, IntPtr.Zero);
+                Thread.Sleep(durationMs > 0 ? durationMs + 150 : 4000);
+                mciSendString($"close {alias}", null, 0, IntPtr.Zero);
+            }
+            catch { }
         }
 
         private void MountDesktopView()
@@ -189,30 +277,24 @@ namespace Hydra
                 Application.Exit();
             };
 
-            // Mostra o Desktop primeiro antes de esconder o Form1 para transição sem piscar o fundo
             mainDesktop.Show();
             mainDesktop.BringToFront();
             this.Hide();
         }
 
-
-        
-
-
-        
-
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (_handoverToDesktop) return;
-
-            _emphaticPause.Dispose();
-            _session.Dispose();
-            _voice.Dispose();
+            if (!_handoverToDesktop)
+            {
+                _events.Record("SYS_BOOT_ABORT", "Arranque interrompido no Booter");
+                _emphaticPause.Dispose();
+                _session.Dispose();
+                _voice.Dispose();
+            }
         }
 
         private void pictureBox2_Click(object sender, EventArgs e)
         {
-            _events.Record("SYS_POWEROFF", "Power icon clicked during boot/login");
             Application.Exit();
         }
     }

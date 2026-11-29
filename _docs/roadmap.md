@@ -339,3 +339,16 @@ Esquema Final Super Simples (KISS) das Entradas
 ### Fase 3: Ecossistema Python (`SessionManager.py` — *Captain's Log CLI*)
 5. **Exportador & Diário CLI (`captains_log_to_md.py` / `SessionManager.py`):**
    * Sincronizar logs JSON de sessão e a tabela `o_meu_dia` do `data/sistema.sqlite` para ficheiros Markdown em `_docs/captains_log/` sem precisar de abrir a app C#.
+### Fase 1: Núcleo, Áudio & Higiene — [CONCLUÍDA]
+- [x] Booter (`Form1.cs`) + Enigma Estelar (`StargateChevronAuth` 9 Chevrons) + Áudio encadeado (`we_are_connected.mp3` + `cylon_command.mp3`)
+- [x] Drivers puros em `Hydra.Kernel` (`HostDriver`, `Integrity`, `OsirisMoodCycler`, `MediaCurator`, `PreferenceDriver`, `PantryKeelix`, `HydraStorageAndBackup`, `HydraNotify`)
+- [x] Shell `Pure Obsidian` (`Desktop.cs`), `KittScannerBar`, telemetria de drives `[MASTER] / [CORE] / [EXT]` e comandos CLI (`drives`, `vss`, `backup`, `log`)
+- [x] Módulo `OmeuDiaView.cs` (*Captain's Log* + adendas cronológicas `Supplemental`)
+
+### Fase 2: Workspace, Domínios & Limpeza
+- [x] Limpeza do repositório (`.gitignore`, remoção de `.sqbpro` e ficheiros órfãos do `.csproj`)
+- [ ] Ligar os 6 botões da Sidebar (`SISTEMA`, `SAÚDE`, `FINANÇAS`, `HABITAÇÃO`, `ALIMENTAÇÃO`, `EDUCAÇÃO`) no `Desktop.cs`
+- [ ] **`ALIMENTAÇÃO` (`PantryKeelixView.cs`):** CRUD limpo inspirado no tutorial *Marco Man* (`DataGridView` + Adicionar/Atualizar/Remover/Limpar) adaptado a Despensa, Fichas Técnicas (*O Beiças*), margem de desperdício/quebra e Lista de Reposição Keelix
+- [ ] **`FINANÇAS`:** Conta corrente em `EUR €` com cálculo automático de Saldo Transitado e anexo de faturas
+- [ ] **`SAÚDE` & `EDUCAÇÃO`:** Processo Odontologia SNS (`Cheque-Dentista`) + Árvore de capítulos e datilografia
+- [ ] **Heraclitus LockScreen & WebView Portal:** Ecrã de bloqueio filosófico e integração do frontend web
