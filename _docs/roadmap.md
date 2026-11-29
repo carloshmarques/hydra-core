@@ -352,3 +352,62 @@ Esquema Final Super Simples (KISS) das Entradas
 - [ ] **`FINANÇAS`:** Conta corrente em `EUR €` com cálculo automático de Saldo Transitado e anexo de faturas
 - [ ] **`SAÚDE` & `EDUCAÇÃO`:** Processo Odontologia SNS (`Cheque-Dentista`) + Árvore de capítulos e datilografia
 - [ ] **Heraclitus LockScreen & WebView Portal:** Ecrã de bloqueio filosófico e integração do frontend web
+
+
+# HYDRA OS 777 // ROADMAP & ARCHITECTURAL MANIFEST
+> **Sovereign Local-First Desktop Shell** | `.NET Framework 4.8 (WinForms)` + `SQLite` + `Python Ecosystem`  
+> **Host Profile:** `carlo@Home` (`2720 Amadora, Portugal` | `CultureInfo: pt-PT` | `Currency: EUR €` | `UTF-8`)
+
+---
+
+## 1. VISÃO & CONCEITOS NUCLEARES DA APLICAÇÃO
+* **Identidade Visual (`HydraOS // Pure Obsidian`):**
+  * Fundo abissal preto puro (`#000000` / `rgb(10, 12, 16)`) de ponta a ponta (perspetiva zenital de poço profundo, conforto visual máximo), com divisórias ultra-finas em azul-ciano (`rgb(95, 195, 225)`) e zero caixas quadradas pesadas.
+  * Suporte para temas alternativos como *user choices* (`Emerald Kernel`, `Git Bash MINGW64`, `Solar Daylight`, `Power Saver`) e *override* manual de energia/efeitos (`PowerSaver` / `Balanced` / `HighPerf` + `Effects ON/OFF`).
+* **Arquitetura Local-First & Cofre Soberano (`_data/` → `data/`):**
+  * Zero dependência obrigatória de cloud; primeiro arranque clona `_data/` para `data/` e inicializa `host.json` + `sistema.sqlite`.
+  * Persistência dual: `RAM` durante a sessão ativa e consolidação para `ROM` (`data/logs/YYYYMMDD_session.json`, JSONs por domínio e SQLite).
+* **Filosofia & Inteligência Empática (`Keelix` & `OsirisMoodCycler`):**
+  * **`OsirisMoodCycler`:** Alterna estados de sessão (`FOCO_SERENO`, `EMPREITADA_ATIVA`, `VIGILIA_NOTURNA`, `MANHA_CLARA`), adaptando saudações, boletim meteorológico irónico (*Repórter Estrábico*) e curadoria multimédia local (`data/moods.json`).
+  * **`KittScannerBar` & `HydraNotifyService`:** Barra de escuta/atividade KITT e notificações toast não intrusivas com pausa empática (*"Roma e Pavia não se fizeram num dia — o passado já foi!"*).
+  * **`StressDetector` (Taskbar `MenuStrip`):** Se abrir **mais de 4 tarefas/interfaces em simultâneo**, agrupa automaticamente em `⊞ GROUPED [N]` e ativa a pausa empática.
+  * **`Keelix Live Search`:** Barra de pesquisa na taskbar inferior com busca instantânea em tempo real (`TextChanged`) no Códice, expressões filosóficas (*Heraclitus*, *D. H. Lawrence*) e registos.
+  * **Telemetria Conky Aureola:** Monitorização ao vivo de `CPU`, `RAM (16 GB)`, `Uptime`, núcleos e armazenamento real (`C: [MASTER]`, `D: [CORE]`, `H: [CORE]`, `G: [EXT]`).
+
+---
+
+## 2. O QUE JÁ ESTÁ CONCLUÍDO & COMPILADO (`v0.1.0-domains`)
+- [x] **Booter (`Form1.cs`):**
+  - [x] Ecrã de arranque Stargate (9 Chevrons) em preto puro, verificação de integridade (`_data/` → `data/` + auto-reparação de `assets/moods/`), sincronização SQLite (`aplicacao` + `host`), áudio encadeado (`we_are_connected.mp3` + `cylon_command.mp3`) e transição direta para `Desktop.cs`.
+- [x] **Núcleo (`Hydra.Kernel`):**
+  - [x] `OsirisMoodCycler.cs`, `MediaCuratorDriver.cs`, `HostDriverService.cs` (com `RepoRoot` + `CultureInfo pt-PT`), `PreferenceDriverService.cs`, `HydraStorageAndBackupDriver.cs`, `IntegrityService.cs` e `EventHorizonService.cs`.
+- [x] **Shell Principal (`Desktop.cs` — `HydraOS // Pure Obsidian`):**
+  - [x] `MenuStrip` superior estilo XFCE (`Hydra`, `View`, `Tools`, `Help`) + relógio `pt-PT` com `MonthCalendar` popup e **Tickets Agendados (`DayTicketHelper.cs`)** com destaque automático a **negrito (`BoldedDates`)** em datas futuras.
+  - [x] `Sidebar` esquerda com símbolo orbital (`HYDRA PROJECTS`), perfil (`carlo // ROLE: [SU]`) e navegação completa dos **6 Domínios Pivot**:
+    1. **`SISTEMA` (`OmeuDiaView.cs`):** Captain's Log / O Meu Dia.
+    2. **`SAÚDE` (`SaudeView.cs`):** Processo clínico SNS, consultas HFF e Cheque-Dentista (`data/saude_sns.json`).
+    3. **`FINANÇAS` (`FinancasView.cs`):** Conta corrente em `EUR €`, saldo transitado, balanço por categoria e anexo de talões/faturas (`data/financas_ledger.json`).
+    4. **`HABITAÇÃO` (`HabitacaoView.cs`):** Inventário doméstico, utilidades e manutenção (`data/habitacao_casa.json`).
+    5. **`ALIMENTAÇÃO` (`PantryKeelixView.cs`):** CRUD da despensa + cálculo de quebra/desperdício + gerador de **Lista de Compras Keelix** (`data/lista_compras_keelix.md` + cópia automática para `Clipboard`).
+    6. **`EDUCAÇÃO` (`EducacaoView.cs`):** Trilhas de estudo + **Ginásio de Datilografia** ao vivo com precisão e PPM (`data/educacao_estudo.json`).
+  - [x] `Aureola Telemetry`, `Terminal Dock` estilo Git Bash (prompt único) e `Taskbar MenuStrip` inferior.
+- [x] **Higiene do Repositório & Documentação:**
+  - [x] Limpeza de scripts legados, organização de `_docs/` + `_docs/screenshots/`, atualização da `Project tree` no `README.md` e `CHANGELOG.md`.
+
+---
+
+## 3. ORDEM DE TRABALHOS — PRÓXIMOS PASSOS (POR FAZER)
+
+### Fase 3: Personalização Visual, Múltiplos Tickets & Consolidação SQLite
+1. **Avatar de Perfil (`_picUser` na Sidebar):** Carregar e renderizar foto/avatar circular personalizada do utilizador (`carlo`) com fallback vetorial limpo.
+2. **Tweaks & Refinamentos de UI/UX:**
+   - Suporte para **múltiplos tickets no mesmo dia** dentro do modal `DayTicketHelper.cs` (lista de tarefas do dia + adição/conclusão individual).
+   - Evitar separador `[CAPTAIN-LOG]` duplicado na taskbar inferior ao alternar de volta para `SISTEMA`.
+   - Atalho rápido de busca na `Keelix Live Search` pesquisando também nos JSONs dos 6 domínios e nos tickets.
+3. **Sincronização & Esquema Unificado SQLite (`sistema.sqlite`):**
+   - Consolidar os registos dos JSONs (`pantry_keelix`, `financas_ledger`, `saude_sns`, `habitacao_casa`, `educacao_estudo`, `tickets_agenda`) para o modelo relacional KISS em `data/sistema.sqlite`:
+     - **Cabeçalho do Dossier (`Entradas`):** `EntradaID`, `IndexID`, `OwnerID / EntidadeID`, `Data`, `Assunto`, `Descrição`, `Estado`, `Qtd`, `ValorUnitario (€)`, `Total (€)`, `TipoMovimento`.
+     - **Adendas Cronológicas (`SupplementaryLogs`):** `LogID`, `EntradaID`, `DataHora`, `NotaAdenda` (*Captain's Log, Supplemental* — comentários cronológicos à margem sem apagar o registo original).
+4. **Mini-Reprodutor Empático & Heraclitus Lock Screen:**
+   - Reprodução de faixas locais (`assets/moods/` e `~/OneDrive/Videos/Moods`) e ecrã de bloqueio filosófico (`🔒`).
+
