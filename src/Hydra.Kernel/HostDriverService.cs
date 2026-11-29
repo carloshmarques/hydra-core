@@ -1,6 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data.SQLite;
+using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -53,21 +59,38 @@ namespace Hydra.Kernel
             if (!Directory.Exists(ActiveDataDir))
                 Directory.CreateDirectory(ActiveDataDir);
 
-            bool firstUse = CheckFirstUseInTemplate();
+            bool dbAlreadyExists = File.Exists(SqlitePath);
+            bool firstUse = !dbAlreadyExists && CheckFirstUseInTemplate();
 
             if (Directory.Exists(TemplateDir))
             {
                 foreach (string srcFile in Directory.GetFiles(TemplateDir))
                 {
-                    string destFile = Path.Combine(ActiveDataDir, Path.GetFileName(srcFile));
+                    string fileName = Path.GetFileName(srcFile);
+                    // Ignora ficheiros temporários/journal do SQLite
+                    if (fileName.EndsWith("-journal", StringComparison.OrdinalIgnoreCase) ||
+                        fileName.EndsWith(".sqbpro", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string destFile = Path.Combine(ActiveDataDir, fileName);
+
+                    // Proteção absoluta: nunca sobrescreve sistema.sqlite vivo se já existir
+                    if (fileName.Equals("sistema.sqlite", StringComparison.OrdinalIgnoreCase) && dbAlreadyExists)
+                        continue;
+
                     if (firstUse || !File.Exists(destFile))
                         File.Copy(srcFile, destFile, overwrite: true);
                 }
             }
 
+            string docsDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string musicDir = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+            string videosDir = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
             return firstUse
-                ? "First use: _data template cloned to data staging."
-                : "Active staging directory verified.";
+                ? $"First use: _data cloned to data | Folders mapped (Docs, Music, Videos, Desktop)."
+                : $"Active data verified | SpecialFolders mounted ({Path.GetFileName(docsDir)}, {Path.GetFileName(musicDir)}, {Path.GetFileName(videosDir)}, {Path.GetFileName(desktopDir)}).";
         }
 
         private bool CheckFirstUseInTemplate()
@@ -93,20 +116,38 @@ namespace Hydra.Kernel
                 ? JObject.Parse(File.ReadAllText(DefaultsPath))
                 : new JObject();
 
+            CultureInfo ptCulture = new CultureInfo("pt-PT");
+            string localIp = GetLocalIPv4();
+            string mountedDrives = GetMountedDrivesSummary();
+
             JObject hostObj = new JObject
             {
-                ["first_use"] = defaultsObj["first_use"] ?? true,
+                ["first_use"] = false,
                 ["aplicacao"] = defaultsObj["aplicacao"] ?? new JObject(),
                 ["host"] = new JObject
                 {
                     ["hostname"] = Environment.MachineName,
                     ["utilizador_so"] = Environment.UserName,
-                    ["sistema_operativo"] = "Windows 11"
+                    ["sistema_operativo"] = "Windows 11",
+                    ["cultura"] = ptCulture.Name,
+                    ["moeda"] = "EUR (€)",
+                    ["indicativo_tel"] = "+351",
+                    ["encoding"] = Encoding.UTF8.WebName.ToUpperInvariant(),
+                    ["ip_local"] = localIp,
+                    ["localizacao"] = "2720 Amadora, Portugal",
+                    ["unidades_montadas"] = mountedDrives,
+                    ["pastas_especiais"] = new JObject
+                    {
+                        ["MyDocuments"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                        ["MyMusic"] = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+                        ["MyVideos"] = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
+                        ["Desktop"] = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+                    }
                 }
             };
 
-            File.WriteAllText(HostJsonPath, hostObj.ToString(Formatting.Indented));
-            return "host.json initialized from defaults.cfg.";
+            File.WriteAllText(HostJsonPath, hostObj.ToString(Formatting.Indented), Encoding.UTF8);
+            return $"host.json initialized [{ptCulture.Name} | EUR € | UTF-8 | IP {localIp} | Drives: {mountedDrives}].";
         }
 
         public string Step3_SyncWithSqlite()
@@ -144,12 +185,12 @@ namespace Hydra.Kernel
                     }
                 }
 
-                // 2. Update live machine hostname/user in SQLite host table and sync to host.json
+                // 2. Update live machine hostname/user in SQLite host table and preserve regional metadata
                 string liveHost = Environment.MachineName;
                 string liveUser = Environment.UserName;
                 string nowStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-                string updateHostSql = "UPDATE host SET hostname = @hn, utilizador_so = @usr, atualizado_em = @dt WHERE host_id = 1;";
+                string updateHostSql = "UPDATE host SET hostname = @hn, utilizador_so = @usr, idioma = 'pt-PT', atualizado_em = @dt WHERE host_id = 1;";
                 using (var upCmd = new SQLiteCommand(updateHostSql, conn))
                 {
                     upCmd.Parameters.AddWithValue("@hn", liveHost);
@@ -164,24 +205,50 @@ namespace Hydra.Kernel
                 {
                     if (reader.Read())
                     {
-                        hostObj["host"] = new JObject
-                        {
-                            ["host_id"] = Convert.ToInt32(reader["host_id"]),
-                            ["hostname"] = reader["hostname"]?.ToString(),
-                            ["utilizador_so"] = reader["utilizador_so"]?.ToString(),
-                            ["sistema_operativo"] = reader["sistema_operativo"]?.ToString(),
-                            ["idioma"] = reader["idioma"]?.ToString(),
-                            ["fuso_horario"] = reader["fuso_horario"]?.ToString(),
-                            ["atualizado_em"] = reader["atualizado_em"]?.ToString()
-                        };
+                        JObject existingHost = hostObj["host"] as JObject ?? new JObject();
+                        existingHost["host_id"] = Convert.ToInt32(reader["host_id"]);
+                        existingHost["hostname"] = reader["hostname"]?.ToString();
+                        existingHost["utilizador_so"] = reader["utilizador_so"]?.ToString();
+                        existingHost["sistema_operativo"] = reader["sistema_operativo"]?.ToString();
+                        existingHost["idioma"] = reader["idioma"]?.ToString();
+                        existingHost["fuso_horario"] = reader["fuso_horario"]?.ToString();
+                        existingHost["atualizado_em"] = reader["atualizado_em"]?.ToString();
+                        hostObj["host"] = existingHost;
                     }
                 }
-
-                File.WriteAllText(HostJsonPath, hostObj.ToString(Formatting.Indented));
+                File.WriteAllText(HostJsonPath, hostObj.ToString(Formatting.Indented), Encoding.UTF8);
             }
+            return "SQLite tables (aplicacao + host) synced to host.json [pt-PT / UTF-8].";
+        }
+        private static string GetLocalIPv4()
+        {
+            try
+            {
+                var host = Dns.GetHostEntry(Dns.GetHostName());
+                var ip = host.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+                return ip?.ToString() ?? "127.0.0.1";
+            }
+            catch
+            {
+                return "127.0.0.1";
+            }
+        }
+        private static string GetMountedDrivesSummary()
+        {
+            try
+            {
+                var drives = DriveInfo.GetDrives()
+    .Where(d => d.IsReady)
+    .Select(d => d.Name.Substring(0, 2));
 
-            return "SQLite tables (aplicacao + host) synced to host.json.";
+
+                return string.Join(", ", drives);
+            }
+            catch
+            {
+                return "C:";
+            }
         }
     }
-}
 
+}

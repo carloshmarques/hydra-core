@@ -15,10 +15,11 @@ namespace Hydra
         private readonly SessionManager _session = new SessionManager();
         private readonly EmphaticPauseService _emphaticPause = new EmphaticPauseService();
         private readonly TerminalCommandService _commands;
+        private readonly StargateChevronAuth _stargate = new StargateChevronAuth();
 
         private readonly List<string> _bootLogBuffer = new List<string>();
         private TerminalControl _terminal;
-        private DesktopControl _desktop;
+        private string _authenticatedUser = "carlo";
         private int _driverStep = 0;
         private bool _handoverToDesktop = false;
 
@@ -153,12 +154,17 @@ namespace Hydra
 
         private void OnTerminalLoginSucceeded(string username)
         {
-            // Referência Jor-El (Man of Steel Scout Ship)
-            string displayUser = string.IsNullOrWhiteSpace(username) ? "Carlo" : char.ToUpper(username[0]) + username.Substring(1);
+            _authenticatedUser = string.IsNullOrWhiteSpace(username) ? "carlo" : username.Trim();
+            string displayUser = char.ToUpper(_authenticatedUser[0]) + _authenticatedUser.Substring(1);
 
-            _voice.SpeakAsync($"User authenticated. Welcome back, {displayUser}.", interruptCurrent: true);
+            // Sequência Stargate: 9 Chevrons + Ponto de Origem triangulando velocidade da luz, estrelas âncora e IP local
+            StargateAuthResult auth = _stargate.EngageDialSequence(_authenticatedUser, _authenticatedUser);
+            _session.LogEvent("STARGATE_LOCK", $"Token={auth.StellarSessionToken} | Origin={auth.OriginCoordinate}");
+            _events.Record("SYS_STARGATE_OPEN", $"Event horizon locked for {displayUser} [{auth.StellarSessionToken}]");
 
-            var mountTimer = new Timer { Interval = 1800 };
+            _voice.SpeakAsync($"Chevron 7 locked. Point of origin engaged. Welcome back, {displayUser}.", interruptCurrent: true);
+
+            var mountTimer = new Timer { Interval = 1650 };
             mountTimer.Tick += (s, e) =>
             {
                 mountTimer.Stop();
@@ -168,15 +174,10 @@ namespace Hydra
             mountTimer.Start();
         }
 
-
-
-
         private void MountDesktopView()
         {
             _handoverToDesktop = true;
-            _events.Record("SYS_DESKTOP_LAUNCH", "Transição do Booter para Desktop Shell (Pure Obsidian)");
-
-            this.Hide();
+            _events.Record("SYS_DESKTOP_LAUNCH", $"Transição do Booter para Desktop Shell (Pure Obsidian) [{_authenticatedUser}]");
 
             var mainDesktop = new Desktop(_session, _emphaticPause, _voice, _events);
             mainDesktop.FormClosed += (s, args) =>
@@ -188,11 +189,17 @@ namespace Hydra
                 Application.Exit();
             };
 
+            // Mostra o Desktop primeiro antes de esconder o Form1 para transição sem piscar o fundo
             mainDesktop.Show();
+            mainDesktop.BringToFront();
+            this.Hide();
         }
 
 
+        
 
+
+        
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
@@ -202,11 +209,11 @@ namespace Hydra
             _session.Dispose();
             _voice.Dispose();
         }
+
         private void pictureBox2_Click(object sender, EventArgs e)
         {
             _events.Record("SYS_POWEROFF", "Power icon clicked during boot/login");
             Application.Exit();
         }
-
     }
 }

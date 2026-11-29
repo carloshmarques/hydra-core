@@ -75,6 +75,15 @@
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
+    <Compile Include="KittScannerBar.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="OmeuDiaView.cs.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="OmeuDiaView.cs.Designer.cs">
+      <DependentUpon>OmeuDiaView.cs.cs</DependentUpon>
+    </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="TerminalControl.cs">

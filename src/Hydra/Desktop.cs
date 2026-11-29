@@ -48,6 +48,12 @@ namespace Hydra
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX lpBuffer);
+        private readonly OsirisMoodCycler _moodCycler = new OsirisMoodCycler();
+        private readonly HydraNotifyService _notify = new HydraNotifyService();
+        private readonly PreferenceDriverService _prefsDriver;
+        private readonly PantryKeelixDriver _pantryKeelix;
+        private KittScannerBar _kittScanner;
+        private HydraStorageAndBackupDriver _storageDriver;
 
         private readonly SessionManager _session;
         private readonly EmphaticPauseService _emphaticPause;
@@ -139,6 +145,27 @@ namespace Hydra
             _voice = voice ?? new HydraVoiceService();
             _events = events ?? new EventHorizonService();
             _commands = new TerminalCommandService(_session, _emphaticPause);
+            var hostDriver = new HostDriverService();
+            _prefsDriver = new PreferenceDriverService(hostDriver.ActiveDataDir);
+            _pantryKeelix = new PantryKeelixDriver(hostDriver.ActiveDataDir);
+            _storageDriver = new HydraStorageAndBackupDriver(hostDriver.ActiveDataDir);
+
+            // 1. No construtor Desktop(...), substitui a subscrição do _notify.NoticePublished por esta:
+            _notify.NoticePublished += (s, notice) =>
+            {
+                if (_lblKeelixLiveFeed != null)
+                {
+                    _lblKeelixLiveFeed.Text = $"  [{notice.Title}] {notice.Message}";
+                    _lblKeelixLiveFeed.ForeColor = notice.Level == HydraNoticeLevel.Empathy
+                        ? Color.MediumVioletRed
+                        : (notice.Level == HydraNoticeLevel.Warning ? Color.Gold : _theme.Accent);
+                }
+
+                ShowEmpathyToast(notice);
+                _events.Record("HYDRA_NOTICE", $"{notice.Title}: {notice.Message}");
+            };
+
+
 
             try
             {
@@ -162,25 +189,77 @@ namespace Hydra
             TriggerWelcomeToast();
         }
 
-        private void InitializeFactoryAndHostState()
+        // 2. Adiciona este método visual não intrusivo no Desktop.cs:
+        private void ShowEmpathyToast(HydraNoticeEventArgs notice)
         {
-            var moods = new List<(string Code, string Title, string Weather)>
+            if (_pnlWorkspaceOutlet == null || _pnlWorkspaceOutlet.IsDisposed) return;
+
+            Color border = _theme.Accent;
+            if (notice.Level == HydraNoticeLevel.Warning) border = Color.Gold;
+            else if (notice.Level == HydraNoticeLevel.Empathy) border = Color.MediumVioletRed;
+            else if (notice.Level == HydraNoticeLevel.Success) border = Color.MediumSpringGreen;
+
+            var toast = new Label
             {
-                ("FOCO_SERENO", "SERENE CRUISE // Deep Flow", "AMADORA 16°C // Nuvens altas sobre Sintra, vento calmo."),
-                ("EMPREITADA_ATIVA", "HEAVY BUILD // High Velocity", "AMADORA 14°C // Rajadas atlânticas — café quente recomendado."),
-                ("VIGILIA_NOTURNA", "NIGHT WATCH // Quiet Kernel", "AMADORA 13°C // Repórter Estrábico: tempo agreste lá fora, ótimo para código."),
-                ("MANHA_CLARA", "SOLAR CLARITY // Crisp Daylight", "AMADORA 19°C // Céu limpo e luz natural nítida sobre o concelho.")
+                Text = $"  [{notice.Title}] {notice.Message}  ",
+                Font = new Font("Consolas", 8.5F, FontStyle.Bold),
+                AutoSize = true,
+                Padding = new Padding(10, 6, 10, 6),
+                BackColor = Color.FromArgb(12, 16, 22),
+                ForeColor = border,
+                Location = new Point(16, 10)
+            };
+            toast.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(border, 1))
+                    e.Graphics.DrawRectangle(pen, 0, 0, toast.Width - 1, toast.Height - 1);
             };
 
-            var chosen = moods[_rng.Next(moods.Count)];
-            _sessionMoodCode = chosen.Code;
-            _sessionMoodTitle = chosen.Title;
-            _weatherBanner = chosen.Weather;
+            _pnlWorkspaceOutlet.Controls.Add(toast);
+            toast.BringToFront();
 
-            _powerProfileIndex = 2;
-            _effectsEnabled = true;
-            _theme = GetPaletteByKey("HIGHPERF");
+            var hideTimer = new Timer { Interval = 4200 };
+            hideTimer.Tick += (s, e) =>
+            {
+                hideTimer.Stop();
+                hideTimer.Dispose();
+                if (!toast.IsDisposed)
+                {
+                    _pnlWorkspaceOutlet.Controls.Remove(toast);
+                    toast.Dispose();
+                }
+            };
+            hideTimer.Start();
         }
+
+
+        private void InitializeFactoryAndHostState()
+        {
+            var savedPrefs = _prefsDriver.Load();
+            var currentMood = _moodCycler.Current;
+
+            _sessionMoodCode = currentMood.State.ToString().ToUpperInvariant();
+            _sessionMoodTitle = currentMood.Label;
+            _weatherBanner = currentMood.WeatherBulletin;
+
+            _effectsEnabled = savedPrefs.EffectsEnabled;
+            if (string.Equals(savedPrefs.PowerMode, "PowerSaver", StringComparison.OrdinalIgnoreCase))
+            {
+                _powerProfileIndex = 0;
+                _theme = GetPaletteByKey("POWERSAVER");
+            }
+            else if (string.Equals(savedPrefs.PowerMode, "Balanced", StringComparison.OrdinalIgnoreCase))
+            {
+                _powerProfileIndex = 1;
+                _theme = GetPaletteByKey("EMERALD");
+            }
+            else
+            {
+                _powerProfileIndex = 2;
+                _theme = GetPaletteByKey("HIGHPERF");
+            }
+        }
+
 
         private HydraThemePalette GetPaletteByKey(string key)
         {
@@ -379,8 +458,20 @@ namespace Hydra
                 Text = "HYDRA AUTONOMOUS MOOD: " + _sessionMoodTitle + " | THEME: " + _theme.Name,
                 Font = new Font("Consolas", 8.8F, FontStyle.Regular),
                 AutoSize = true,
-                Location = new Point(22, 43)
+                Location = new Point(22, 43),
+                Cursor = Cursors.Hand
             };
+            _lblHeroMood.Click += (s, e) =>
+            {
+                var next = _moodCycler.Next();
+                _sessionMoodCode = next.State.ToString().ToUpperInvariant();
+                _sessionMoodTitle = next.Label;
+                _weatherBanner = next.WeatherBulletin;
+                _lblHeroMood.Text = "HYDRA AUTONOMOUS MOOD: " + _sessionMoodTitle + " | THEME: " + _theme.Name;
+                _lblHeroWeather.Text = _weatherBanner;
+                _notify.Push("OSIRIS MOOD", next.PhilosophicalQuote, HydraNoticeLevel.Info);
+            };
+
             _lblHeroWeather = new Label
             {
                 Text = _weatherBanner,
@@ -388,12 +479,14 @@ namespace Hydra
                 AutoSize = true,
                 Location = new Point(22, 68)
             };
+
             var pnlHeroRightControls = new Panel
             {
                 Dock = DockStyle.Right,
                 Width = 290,
                 BackColor = Color.Transparent
             };
+
             _lblPowerStateBadge = new Label
             {
                 Text = "HYDRAOS // PURE OBSIDIAN",
@@ -404,9 +497,10 @@ namespace Hydra
                 TextAlign = ContentAlignment.MiddleRight,
                 Location = new Point(0, 8)
             };
+
             _btnToggleEffects = new Button
             {
-                Text = "Effects: ON (Glass)",
+                Text = _effectsEnabled ? "Effects: ON (Glass)" : "Effects: OFF (Lite)",
                 Width = 152,
                 Height = 28,
                 Location = new Point(128, 34),
@@ -420,12 +514,19 @@ namespace Hydra
             {
                 _effectsEnabled = !_effectsEnabled;
                 _btnToggleEffects.Text = _effectsEnabled ? "Effects: ON (Glass)" : "Effects: OFF (Lite)";
-                _events.Record("USER_OVERRIDE", "Effects toggled: " + _effectsEnabled);
+                if (_effectsEnabled) _kittScanner?.StartPulse(); else _kittScanner?.StopPulse();
+
+                var p = _prefsDriver.Load();
+                p.EffectsEnabled = _effectsEnabled;
+                _prefsDriver.Save(p);
+
+                _events.Record("USER_OVERRIDE", "Effects toggled & saved: " + _effectsEnabled);
                 this.Invalidate(true);
             };
+
             _btnTogglePowerOverride = new Button
             {
-                Text = "Mode: HighPerf",
+                Text = _powerProfileIndex == 0 ? "Mode: PowerSaver" : (_powerProfileIndex == 1 ? "Mode: Balanced" : "Mode: HighPerf"),
                 Width = 122,
                 Height = 28,
                 Location = new Point(0, 34),
@@ -438,35 +539,65 @@ namespace Hydra
             _btnTogglePowerOverride.Click += (s, e) =>
             {
                 _powerProfileIndex = (_powerProfileIndex + 1) % 3;
+                string modeName = "HighPerf";
                 if (_powerProfileIndex == 0)
                 {
+                    modeName = "PowerSaver";
                     _theme = GetPaletteByKey("POWERSAVER");
                     _effectsEnabled = false;
                     if (_telemetryTimer != null) _telemetryTimer.Interval = 2000;
                 }
                 else if (_powerProfileIndex == 1)
                 {
+                    modeName = "Balanced";
                     _theme = GetPaletteByKey("EMERALD");
                     _effectsEnabled = true;
                     if (_telemetryTimer != null) _telemetryTimer.Interval = 1000;
                 }
                 else
                 {
+                    modeName = "HighPerf";
                     _theme = GetPaletteByKey("HIGHPERF");
                     _effectsEnabled = true;
                     if (_telemetryTimer != null) _telemetryTimer.Interval = 500;
                 }
+
+                _btnTogglePowerOverride.Text = "Mode: " + modeName;
                 _btnToggleEffects.Text = _effectsEnabled ? "Effects: ON (Glass)" : "Effects: OFF (Lite)";
+                if (_kittScanner != null)
+                {
+                    _kittScanner.ScannerColor = _theme.Accent;
+                    if (_effectsEnabled) _kittScanner.StartPulse(); else _kittScanner.StopPulse();
+                }
+
+                var p = _prefsDriver.Load();
+                p.Tema = _theme.Name;
+                p.PowerMode = modeName;
+                p.EffectsEnabled = _effectsEnabled;
+                _prefsDriver.Save(p);
+
                 ApplyThemeToControls();
             };
+
+            _kittScanner = new KittScannerBar
+            {
+                Dock = DockStyle.Bottom,
+                Height = 3,
+                ScannerColor = _theme.Accent
+            };
+            if (_effectsEnabled) _kittScanner.StartPulse();
+
             pnlHeroRightControls.Controls.Add(_lblPowerStateBadge);
             pnlHeroRightControls.Controls.Add(_btnTogglePowerOverride);
             pnlHeroRightControls.Controls.Add(_btnToggleEffects);
+
             _pnlTopHero.Controls.Add(_lblHeroTitle);
             _pnlTopHero.Controls.Add(_lblHeroMood);
             _pnlTopHero.Controls.Add(_lblHeroWeather);
             _pnlTopHero.Controls.Add(pnlHeroRightControls);
+            _pnlTopHero.Controls.Add(_kittScanner);
         }
+
         private void BuildKdeTaskbarMenuStrip()
         {
             _taskbarStrip = new MenuStrip
@@ -736,54 +867,72 @@ namespace Hydra
         private void PopulatePhysicalDrives(int width)
         {
             _drivesFlow.Controls.Clear();
+            _drivesFlow.Height = 290;
+
             var hdr = new Label
             {
-                Text = "STORAGE // PHYSICAL DRIVES",
+                Text = "STORAGE // DRIVES & HOT-PLUG",
                 Font = new Font("Consolas", 8F, FontStyle.Bold),
                 ForeColor = _theme.Accent,
                 Width = width,
                 Height = 18
             };
             _drivesFlow.Controls.Add(hdr);
-            foreach (var drive in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed).Take(3))
+
+            var drives = _storageDriver != null
+                ? _storageDriver.ScanAllDrives()
+                : new List<HydraDriveSnapshot>();
+
+            foreach (var d in drives)
             {
-                double totalGb = drive.TotalSize / (1024.0 * 1024.0 * 1024.0);
-                double freeGb = drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
-                double usedGb = totalGb - freeGb;
-                int usedPct = totalGb > 0 ? (int)Math.Round((usedGb / totalGb) * 100.0) : 0;
-                string statusTag = "OPTIMAL";
+                string roleShort = d.Letter == "C:" ? "MASTER" : (d.IsHotPlugged ? "EXT" : "CORE");
                 Color statusColor = Color.MediumSpringGreen;
-                if (usedPct >= 95) { statusTag = "CRITICAL"; statusColor = Color.IndianRed; }
-                else if (usedPct >= 85) { statusTag = "WARNING"; statusColor = Color.Gold; }
-                else if (usedPct >= 70) { statusTag = "ACCEPTABLE"; statusColor = Color.DeepSkyBlue; }
+
+                if (d.UsedPercent >= 95) statusColor = Color.IndianRed;
+                else if (d.UsedPercent >= 85) statusColor = Color.Gold;
+                else if (d.IsHotPlugged) statusColor = Color.DeepSkyBlue;
+                else if (d.UsedPercent >= 70) statusColor = Color.DeepSkyBlue;
+
                 var lblDrive = new Label
                 {
-                    Text = drive.Name.Substring(0, 2) + " [" + statusTag + "] " + usedGb.ToString("0") + "/" + totalGb.ToString("0") + "GB (" + usedPct + "%)",
+                    Text = $"{d.Letter} [{roleShort}] {d.UsedGb:0}/{d.TotalGb:0}GB ({d.UsedPercent}%)",
                     Font = new Font("Consolas", 7.8F, FontStyle.Bold),
                     ForeColor = statusColor,
                     Width = width,
                     Height = 16,
-                    Margin = new Padding(0, 6, 0, 2)
+                    Margin = new Padding(0, 5, 0, 2)
                 };
+
                 var barPanel = new Panel
                 {
                     Width = width,
                     Height = 5,
                     BackColor = Color.FromArgb(18, 22, 28),
-                    Margin = new Padding(0, 0, 0, 6)
+                    Margin = new Padding(0, 0, 0, 5)
                 };
+
                 var fillPanel = new Panel
                 {
-                    Width = Math.Max(4, (int)(width * (usedPct / 100.0))),
+                    Width = Math.Max(4, (int)(width * (d.UsedPercent / 100.0))),
                     Height = 5,
                     BackColor = statusColor,
                     Location = new Point(0, 0)
                 };
+
                 barPanel.Controls.Add(fillPanel);
                 _drivesFlow.Controls.Add(lblDrive);
                 _drivesFlow.Controls.Add(barPanel);
             }
+
+            if (_storageDriver != null)
+            {
+                foreach (var warn in _storageDriver.GetHotPluggedWarnings())
+                {
+                    _notify.Push("EXTERNAL DRIVE", warn, HydraNoticeLevel.Warning);
+                }
+            }
         }
+
         private void StartTelemetryClock()
         {
             UpdateClockAndTelemetry();
@@ -900,7 +1049,7 @@ namespace Hydra
             AppendBashColored(user + "@" + Environment.MachineName + " ", Color.FromArgb(232, 92, 214));
             AppendBashColored("HYDRA64 ", Color.MediumVioletRed);
             AppendBashColored("~/core $ ", Color.Gold);
-            AppendBashColored("Type 'help' for CLI commands (status, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(150, 165, 185));
+            AppendBashColored("Type 'help' for CLI commands (status, drives, vss, backup, log, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(150, 165, 185));
         }
         private void TxtBashInput_KeyDown(object sender, KeyEventArgs e)
         {
@@ -909,11 +1058,47 @@ namespace Hydra
             string cmd = _txtBashInput.Text.Trim();
             _txtBashInput.Clear();
             if (string.IsNullOrWhiteSpace(cmd)) return;
+
             string user = string.IsNullOrWhiteSpace(_session.ActiveUsername) || _session.ActiveUsername == "system"
-            ? Environment.UserName.ToLowerInvariant()
-            : _session.ActiveUsername;
+                ? Environment.UserName.ToLowerInvariant()
+                : _session.ActiveUsername;
+
             AppendBashColored(user + "@" + Environment.MachineName + " ", Color.FromArgb(232, 92, 214));
             AppendBashColored("$ " + cmd + Environment.NewLine, Color.WhiteSmoke);
+
+            if (cmd.Equals("drives", StringComparison.OrdinalIgnoreCase))
+            {
+                PopulatePhysicalDrives(234);
+                foreach (var d in _storageDriver.ScanAllDrives())
+                {
+                    Color c = d.Letter == "C:" ? Color.MediumSpringGreen : (d.IsHotPlugged ? Color.DeepSkyBlue : Color.Cyan);
+                    AppendBashColored($"  {d.Letter} [{d.RoleTag}] ({d.VolumeLabel} | {d.DriveFormat}) — {d.UsedGb:0.0}/{d.TotalGb:0.0} GB ({d.FreeGb:0.0} GB livres)" + Environment.NewLine, c);
+                }
+                return;
+            }
+
+            if (cmd.Equals("vss", StringComparison.OrdinalIgnoreCase))
+            {
+                AppendBashColored("  " + _storageDriver.QueryShadowCopiesSummary() + Environment.NewLine, Color.Gold);
+                return;
+            }
+
+            if (cmd.Equals("backup", StringComparison.OrdinalIgnoreCase))
+            {
+                var bkp = _storageDriver.CreateAtomicBackup("D:");
+                AppendBashColored("  " + bkp.Summary + Environment.NewLine, bkp.Success ? Color.MediumSpringGreen : Color.IndianRed);
+                if (bkp.Success)
+                    _notify.Push("BACKUP SOBERANO", "Cofre data/ respaldado com sucesso.", HydraNoticeLevel.Success);
+                return;
+            }
+
+            if (cmd.Equals("log", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenCaptainsLogView();
+                AppendBashColored("  [OK] Captain's Log (OmeuDiaView) montado no Workspace." + Environment.NewLine, _theme.Accent);
+                return;
+            }
+
             var res = _commands.Execute(cmd);
             if (res.Action == TerminalAction.ClearScreen)
             {
@@ -928,6 +1113,16 @@ namespace Hydra
             else if (res.Action == TerminalAction.Reboot) Application.Restart();
             else if (res.Action == TerminalAction.PowerOff) Application.Exit();
         }
+
+        private void OpenCaptainsLogView()
+        {
+            var hostDriver = new HostDriverService();
+            _pnlWorkspaceOutlet.Controls.Clear();
+            var logView = new OmeuDiaView(hostDriver.ActiveDataDir, _notify);
+            _pnlWorkspaceOutlet.Controls.Add(logView);
+            RegisterTaskbarInterface("CAPTAIN-LOG");
+        }
+
         private void AppendBashColored(string text, Color color)
         {
             _rtbGitBash.SelectionStart = _rtbGitBash.TextLength;

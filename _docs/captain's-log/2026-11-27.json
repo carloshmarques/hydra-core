@@ -1,0 +1,35 @@
+{
+  "stardate": "2026-11-27",
+  "version": "v0.0.3-alpha",
+  "title": "Captain's Log — Workflow Diário, Tesouraria & Auto-Faltas",
+  "category": "SISTEMA",
+  "author": "Carlos Marques",
+  "tags": ["captains-log", "workflow", "tesouraria", "typing-skills", "hydra-os"],
+  "status": "Em Curso",
+  "mood_of_the_day": {
+    "code": "GLOOMY_SUNDAY",
+    "soundtrack": "Diamanda Galás - Gloomy Sunday"
+  },
+  "changelog": {
+    "Added": [
+      "StargateAuthService.cs preparado (7 chevrons + SHA-256/Salt + anti-força bruta)",
+      "Estrutura Tesouraria consolidada em OneDrive/Documents/Finanças/Tesouraria/tesouraria_2026-11.xlsx (Nota Encomenda, Faltas, Deslocações)",
+      "Digitalização do Cartão de Cidadão guardada em OneDrive/Documents/Sistema/Anexos/",
+      "Horário semanal de estudo (programacao_semanal.xlsx) com bloco diário de 15 min de datilografia (Typing.com - Lição 1 concluída)"
+    ],
+    "Planned": [
+      "Funcionalidade 'Auto-adicionar Faltas' no domínio ALIMENTAÇÃO / INVENTÁRIO (disparar item automático para a lista de compras quando o stock baixar do mínimo)",
+      "Arrumar árvore de pastas do repositório e integrar StargateAuthService.cs na sessão noturna"
+    ]
+  },
+  "supplemental_logs": [
+    {
+      "time": "04:43:00",
+      "note": "Acordei às 04h40 a pensar que eram 06h00. Mood registado: GLOOMY_SUNDAY (Diamanda Galás)."
+    },
+    {
+      "time": "14:32:00",
+      "note": "Buffer de captura analógico (bloco de talão) validado como Inbox de campo. Lição 1 de datilografia concluída (Introduction to Typing; J, F, and Space; D, E, and I Keys). Pausa da tarde iniciada."
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "media_root": "OneDrive\\Vídeos",
+  "moods": [
+    {
+      "codigo": "FOCO_SERENO",
+      "nome": "Foco Sereno",
+      "cor_hex": "#000000",
+      "acento_hex": "#5FC3E1",
+      "mensagem": "Nave em velocidade de cruzeiro. Um passo limpo de cada vez.",
+      "media": {
+        "pasta_visual": "Moods\\CITAÇÕES",
+        "lockscreen_dir": "Moods\\LOCKSCREEN",
+        "faixas_sugeridas": [
+          "The Girl From Ipanema - Astrud Gilberto, João Gilberto and Stan Getz.mp3",
+          "Beach Music - Brazilian Bossa Nova - Relax, Study, Ambience.mp3",
+          "Antonio Carlos Jobim - Brazil.mp3"
+        ],
+        "efeito_sonoro": "By your command... Cylon saying 'By your command'.mp3"
+      }
+    },
+    {
+      "codigo": "EMPREITADA_ATIVA",
+      "nome": "Empreitada Ativa",
+      "cor_hex": "#000000",
+      "acento_hex": "#00FA9A",
+      "mensagem": "Construção direta no núcleo — energia máxima sem ruído.",
+      "media": {
+        "pasta_visual": "Moods\\D'oh",
+        "gif_destaque": "Moods\\homer_use_the_forks.gif",
+        "faixas_sugeridas": [
+          "AC_DC - Thunderstruck (Official Video).mp3",
+          "Beastie Boys - Sabotage (Official Music Video).mp3",
+          "Cyberpunk 2077 - Chippin' In by SAMURAI.mp3"
+        ],
+        "efeito_sonoro": "cylon_command.mp3"
+      }
+    },
+    {
+      "codigo": "VIGILIA_NOTURNA",
+      "nome": "Vigília Noturna",
+      "cor_hex": "#000000",
+      "acento_hex": "#DA70D6",
+      "mensagem": "Silêncio soberano em Pure Obsidian. O passado já foi!",
+      "media": {
+        "pasta_visual": "Moods\\Gloomy sunday",
+        "dicas_dir": "Moods\\DICAS",
+        "faixas_sugeridas": [
+          "A morte saiu à rua - José Afonso ao vivo no Coliseu.mp3",
+          "Censurados - O Que Faz Falta.mp3",
+          "Depeche Mode - Enjoy the Silence (Official Video).mp3"
+        ],
+        "efeito_sonoro": "By your command... Cylon saying 'By your command'.mp3"
+      }
+    },
+    {
+      "codigo": "MANHA_CLARA",
+      "nome": "Manhã Clara",
+      "cor_hex": "#000000",
+      "acento_hex": "#009688",
+      "mensagem": "Horizonte limpo e mente fresca para o novo ciclo.",
+      "media": {
+        "pasta_visual": "Moods\\WALLPAPERS",
+        "dicas_dir": "Moods\\DICAS",
+        "faixas_sugeridas": [
+          "Adele - Rolling in the Deep (Official Music Video).mp3",
+          "Audioslave - Like a Stone (Official Video).mp3",
+          "Bob Dylan - Knockin' On Heaven's Door (Official Audio).mp3"
+        ],
+        "efeito_sonoro": "cylon_command.mp3"
+      }
+    }
+  ]
+}

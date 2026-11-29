@@ -5,6 +5,7 @@ build/
 dist/
 bin/
 obj/
+packages/
 node_modules/
 vendor/
 var/
@@ -29,11 +30,16 @@ ignore.*
 *.pem
 *.key
 
-# Local Workspace & Private Data
-_data/
-_docs/
+# Dados Vivos Pessoais & Sessões (NUNCA vão para o Git; apenas _data/ vai como molde)
+data/
 _drafts/
-*.sqlite
-*.db
+
+# Temporários SQLite & DB Browser
+*.sqbpro
+*-journal
+*-wal
+*-shm
+data/*.sqlite
+data/*.db
 
 ###< carloshmarques/hydra-core ###

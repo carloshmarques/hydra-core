@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Hydra.Kernel
 {
@@ -20,9 +21,37 @@ namespace Hydra.Kernel
 
         public IntegrityService(string templateRoot = null, string dataRoot = null)
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            _templateRoot = templateRoot ?? Path.Combine(baseDir, "_data");
-            _dataRoot = dataRoot ?? Path.Combine(baseDir, "data");
+            if (!string.IsNullOrEmpty(templateRoot) && !string.IsNullOrEmpty(dataRoot))
+            {
+                _templateRoot = templateRoot;
+                _dataRoot = dataRoot;
+                return;
+            }
+
+            string repoRoot = FindRepoRoot();
+            if (!string.IsNullOrEmpty(repoRoot))
+            {
+                _templateRoot = Path.Combine(repoRoot, "_data");
+                _dataRoot = Path.Combine(repoRoot, "data");
+            }
+            else
+            {
+                string baseDir = AppContext.BaseDirectory;
+                _templateRoot = Path.Combine(baseDir, "_data");
+                _dataRoot = Path.Combine(baseDir, "data");
+            }
+        }
+
+        private static string FindRepoRoot()
+        {
+            DirectoryInfo current = new DirectoryInfo(AppContext.BaseDirectory);
+            while (current != null)
+            {
+                if (Directory.Exists(Path.Combine(current.FullName, "_data")))
+                    return current.FullName;
+                current = current.Parent;
+            }
+            return null;
         }
 
         public IntegrityReport VerifyAndRepair()
@@ -41,9 +70,19 @@ namespace Hydra.Kernel
 
                 report.CheckedFiles.Add(fileName);
 
+                if (fileName.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!File.Exists(srcPath) || new FileInfo(srcPath).Length == 0)
+                    {
+                        Directory.CreateDirectory(_templateRoot);
+                        File.WriteAllText(srcPath, "{\r\n}\r\n", Encoding.UTF8);
+                    }
+                }
+
                 if (!File.Exists(dstPath) || new FileInfo(dstPath).Length == 0)
                 {
-                    if (File.Exists(srcPath))
+                    if (File.Exists(srcPath) && new FileInfo(srcPath).Length > 0)
                     {
                         File.Copy(srcPath, dstPath, overwrite: true);
                         report.RepairedFiles.Add(fileName);
@@ -56,7 +95,7 @@ namespace Hydra.Kernel
             }
 
             if (!report.IsHealthy)
-                report.Summary = "Integrity check failed: missing template source files in _data.";
+                report.Summary = $"Integrity check failed: missing files in {_templateRoot}.";
             else if (report.RepairedFiles.Count > 0)
                 report.Summary = $"Integrity repaired ({string.Join(", ", report.RepairedFiles)} restored).";
             else
