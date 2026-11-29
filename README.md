@@ -13,9 +13,7 @@
   <a href="https://github.com/carloshmarques/hydra-core/pulls">
     <img src="https://img.shields.io/github/issues-pr/carloshmarques/hydra-core?color=0088ff&style=for-the-badge&logo=github" alt="hydra-core pull requests"/>
   </a>
-  <a href="LICENSE">
-    <img src="https://shields.io" alt="MIT License"/>
-  </a>
+  
 </div>
 
 ---
@@ -64,25 +62,55 @@
 
 ---
 
-## 🌲 **Project tree**
+
+## Arquitetura & Interface (`Pure Obsidian`)
+
+![Estrutura de Documentação & Logs](_docs/diagram.svg)
+
+### Layout Conceitual & Evolução
+
+| Mockup Estrutural | Capturas de Ecrã (`_docs/screenshots/`) |
+| :---: | :---: |
+| ![Side Layout Mockup](_docs/screenshots/side-layout-mockup.svg) | *(Adiciona aqui os teus prints de `_docs/screenshots/`)* |
+
+
+---
+## ⚠️ **Project tree**
 
 ```text
 hydra-core/
-├── .github/                # GitHub workflows, issue & PR templates
-├── assets/                 # Official project media and SVG diagrams
-│   └── img/
-├── data/                   # Official runtime data & default configurations
-├── src/                    # C# Solution and source projects
-│   ├── Hydra.Core/         # Core domain logic, models, and drivers
-│   ├── Hydra.Console/      # Command-line interface (CLI)
-│   ├── Hydra.WinForms/     # Desktop graphical interface
-│   └── Hydra.sln           # Visual Studio / .NET Solution file
-├── templates/              # Clean configuration and document templates
-├── .gitattributes          # Cross-platform line ending rules
-├── .gitignore              # Ignored build artifacts & private workspace folders
-├── CHANGELOG.md            # Version history (Keep a Changelog)
-├── LICENSE                 # MIT License
-└── README.md               # Project documentation
+├── _data/                          # Moldes limpos (clonados para data/ no primeiro arranque)
+│   ├── defaults.cfg
+│   ├── host.json
+│   ├── moods.json
+│   ├── sistema.sqlite
+│   └── sources.json
+├── _docs/                          # Documentação arquitetural, mockups e evolução
+│   ├── captain's-log/              # Registos JSON cronológicos das sessões
+│   ├── screenshots/                # Capturas de ecrã da evolução da UI
+│   ├── card-template.svg
+│   ├── diagram.svg
+│   ├── doc-body-example.svg
+│   ├── header-example.svg
+│   ├── roadmap.md
+│   ├── side-layout-mockup.svg
+│   └── tree.svg
+├── _posts/                         # Entradas técnicas e diários em Markdown
+├── assets/                         # Recursos multimédia e gráficos ativos
+│   ├── img/                        # Ícones, logos SVG/PNG e animações sci-fi
+│   └── moods/                      # Efeitos sonoros de arranque (we_are_connected.mp3, cylon_command.mp3)
+├── scripts/                        # Utilitários Python de conversão Captain's Log
+│   ├── json_to_md.py
+│   └── md_to_json.py
+├── src/                            # Código-fonte .NET Framework 4.8
+│   ├── Hydra/                      # Shell Desktop WinForms (Pure Obsidian)
+│   └── Hydra.Kernel/               # Drivers puros, telemetria, SQLite e serviços
+├── .gitattributes
+├── .gitignore
+├── CHANGELOG.md
+├── Hydra.sln
+├── LICENSE
+└── README.md
 ```
 
 ---
@@ -90,7 +118,7 @@ hydra-core/
 ## 📝 **Additional notes**
 
 * This repository is currently in early active development (`0.x.y`). Public APIs and internal structures may evolve rapidly before `1.0.0`.
-* Local workspace folders (`_data/`, `_docs/`, `_drafts/`) are intentionally excluded from version control via `.gitignore`.
+* L"Local workspace folders (data/, _drafts/) are intentionally excluded from version control via `.gitignore`.
 
 ---
 
