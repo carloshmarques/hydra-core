@@ -1046,11 +1046,10 @@ namespace Hydra
         }
         private void WriteGitBashWelcome(string user)
         {
-            AppendBashColored(user + "@" + Environment.MachineName + " ", Color.FromArgb(232, 92, 214));
-            AppendBashColored("HYDRA64 ", Color.MediumVioletRed);
-            AppendBashColored("~/core $ ", Color.Gold);
-            AppendBashColored("Type 'help' for CLI commands (status, drives, vss, backup, log, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(150, 165, 185));
+            AppendBashColored($"[HYDRA CLI // {user}@{Environment.MachineName}] ", Color.FromArgb(95, 195, 225));
+            AppendBashColored("Type 'help' for commands (status, drives, vss, backup, log, clear, logout, reboot, poweroff)." + Environment.NewLine, Color.FromArgb(165, 178, 195));
         }
+
         private void TxtBashInput_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -1187,6 +1186,8 @@ namespace Hydra
             }
             return bmp;
         }
+        private string _activeDomain = "SISTEMA";
+
         private void BuildSidebarNavigation()
         {
             _navStack = new FlowLayoutPanel
@@ -1198,11 +1199,13 @@ namespace Hydra
                 BackColor = Color.Transparent,
                 Padding = new Padding(0, 10, 0, 0)
             };
+
             var lblSection = new Label
             {
                 Name = "lblNavSection",
                 Text = "CONTROL PANEL // DOMAINS",
                 Font = new Font("Consolas", 8F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(140, 155, 175),
                 AutoSize = false,
                 Width = 198,
                 Height = 20,
@@ -1210,18 +1213,113 @@ namespace Hydra
                 Margin = new Padding(2, 0, 0, 6)
             };
             _navStack.Controls.Add(lblSection);
+
             string[] navItems = { "SISTEMA", "SAUDE", "FINANCAS", "HABITACAO", "ALIMENTACAO", "EDUCACAO" };
+
             for (int i = 0; i < navItems.Length; i++)
             {
-                string item = navItems[i];
-                Button btn = CreateFlatNavButton(item, isActive: i == 0, (s, e) =>
+                string domain = navItems[i];
+                Button btn = CreateFlatNavButton(domain, isActive: domain == _activeDomain, (s, e) =>
                 {
-                    _events.Record("NAV_DOMAIN", "Domain button clicked: " + item);
+                    NavigateToDomain(domain);
                 });
+                btn.Tag = domain;
                 _navStack.Controls.Add(btn);
             }
+
             _pnlSidebar.Controls.Add(_navStack);
         }
+
+        private void NavigateToDomain(string domain)
+        {
+            _activeDomain = domain;
+            _events.Record("NAV_DOMAIN", $"Domain switched to: {domain}");
+
+            // Atualiza o estado visual dos botões da sidebar
+            foreach (Control ctrl in _navStack.Controls)
+            {
+                if (ctrl is Button btn && btn.Tag is string tagDomain)
+                {
+                    bool active = tagDomain.Equals(domain, StringComparison.OrdinalIgnoreCase);
+                    btn.BackColor = active ? Color.FromArgb(24, 34, 48) : Color.FromArgb(12, 16, 22);
+                    btn.ForeColor = active ? Color.FromArgb(95, 195, 225) : Color.FromArgb(180, 192, 210);
+                }
+            }
+
+            // Encaminha para a view correspondente no painel central
+            switch (domain)
+            {
+                case "SISTEMA":
+                    OpenCaptainsLogView();
+                    break;
+
+
+                case "ALIMENTACAO":
+                    // Próximo passo: montar PantryKeelixView
+                    MountWorkspaceView(new PantryKeelixView(_events));
+                    break;
+
+                case "FINANCAS":
+                    MountWorkspaceView(new FinancasView(_events));
+                    break;
+
+                case "SAUDE":
+                    MountWorkspaceView(new SaudeView(_events));
+                    break;
+
+
+                case "HABITACAO":
+                    MountWorkspaceView(new HabitacaoView(_events));
+                    break;
+
+
+                case "EDUCACAO":
+                    MountWorkspaceView(new EducacaoView(_events));
+                    break;
+            }
+        }
+
+        private void MountWorkspaceView(UserControl view)
+        {
+            _pnlWorkspaceOutlet.Controls.Clear();
+            view.Dock = DockStyle.Fill;
+            _pnlWorkspaceOutlet.Controls.Add(view);
+        }
+
+        private void MountDomainPlaceholder(string headerTitle, string description)
+        {
+            var panel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(10, 12, 16),
+                Padding = new Padding(24)
+            };
+
+            var lblTitle = new Label
+            {
+                Text = headerTitle,
+                Font = new Font("Consolas", 13F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(95, 195, 225),
+                AutoSize = true,
+                Location = new Point(24, 24)
+            };
+
+            var lblDesc = new Label
+            {
+                Text = description,
+                Font = new Font("Consolas", 10F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(170, 182, 198),
+                AutoSize = true,
+                Location = new Point(24, 58)
+            };
+
+            panel.Controls.Add(lblTitle);
+            panel.Controls.Add(lblDesc);
+
+            _pnlWorkspaceOutlet.Controls.Clear();
+            _pnlWorkspaceOutlet.Controls.Add(panel);
+        }
+
         private Button CreateFlatNavButton(string labelText, bool isActive, EventHandler onClick)
         {
             var btn = new Button
@@ -1505,9 +1603,21 @@ namespace Hydra
                 ShowToday = true,
                 ShowTodayCircle = true
             };
+
             var calHost = new ToolStripControlHost(monthCal) { Padding = Padding.Empty, Margin = Padding.Empty };
             _calendarPopup = new ToolStripDropDown { Padding = new Padding(2) };
             _calendarPopup.Items.Add(calHost);
+            DayTicketHelper.RefreshCalendarBoldedDates(monthCal);
+
+            monthCal.DateSelected += (s, e) =>
+            {
+                DateTime pickedDate = e.Start.Date;
+                _calendarPopup.Close();
+                DayTicketHelper.OpenDayTicketModal(this, pickedDate, monthCal, _events, _activeDomain, NavigateToDomain);
+            };
+
+
+
             _lblXfceClock = new ToolStripLabel
             {
                 Alignment = ToolStripItemAlignment.Right,
@@ -1546,6 +1656,187 @@ namespace Hydra
             btn.Click += onClick;
             return btn;
         }
+
+        private sealed class AgendaTicketEntry
+        {
+            public string Id { get; set; }
+            public string DataIso { get; set; }
+            public string Dominio { get; set; }
+            public string Titulo { get; set; }
+            public bool Concluido { get; set; }
+        }
+
+        private string GetTicketsStoragePath()
+        {
+            return Path.Combine(new Hydra.Kernel.HostDriverService().ActiveDataDir, "tickets_agenda.json");
+        }
+
+        private List<AgendaTicketEntry> LoadAgendaTickets()
+        {
+            string path = GetTicketsStoragePath();
+            if (!File.Exists(path)) return new List<AgendaTicketEntry>();
+            try
+            {
+                var arr = Newtonsoft.Json.JsonConvert.DeserializeObject<AgendaTicketEntry[]>(File.ReadAllText(path, System.Text.Encoding.UTF8));
+                return arr != null ? new List<AgendaTicketEntry>(arr) : new List<AgendaTicketEntry>();
+            }
+            catch { return new List<AgendaTicketEntry>(); }
+        }
+
+        private void SaveAgendaTickets(List<AgendaTicketEntry> tickets)
+        {
+            try
+            {
+                string path = GetTicketsStoragePath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, Newtonsoft.Json.JsonConvert.SerializeObject(tickets, Newtonsoft.Json.Formatting.Indented), System.Text.Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private void RefreshCalendarBoldedDates(MonthCalendar cal)
+        {
+            var tickets = LoadAgendaTickets();
+            DateTime today = DateTime.Today;
+            var futureDates = new List<DateTime>();
+
+            foreach (var t in tickets)
+            {
+                if (!t.Concluido && DateTime.TryParse(t.DataIso, out DateTime dt) && dt.Date > today)
+                {
+                    futureDates.Add(dt.Date);
+                }
+            }
+
+            cal.BoldedDates = futureDates.Distinct().ToArray();
+            cal.UpdateBoldedDates();
+        }
+
+        private void OpenDayTicketModal(DateTime selectedDate, MonthCalendar cal)
+        {
+            string dateIso = selectedDate.ToString("yyyy-MM-dd");
+            var tickets = LoadAgendaTickets();
+            var existing = tickets.FirstOrDefault(t => t.DataIso == dateIso && !t.Concluido);
+
+            using (var dlg = new Form())
+            {
+                dlg.Text = $"HYDRA TICKET // {selectedDate:dd/MM/yyyy}";
+                dlg.Size = new Size(430, 290);
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.BackColor = Color.FromArgb(14, 18, 24);
+                dlg.ForeColor = Color.FromArgb(225, 232, 240);
+                dlg.Font = new Font("Consolas", 9.5F, FontStyle.Regular);
+
+                string badge = selectedDate.Date > DateTime.Today ? "[DATA FUTURA -> NEGRITO NO CALENDÁRIO]" : "[HOJE / HISTÓRICO]";
+                var lblHeader = new Label
+                {
+                    Text = $"DATA: {selectedDate:dd/MM/yyyy}  {badge}",
+                    ForeColor = Color.FromArgb(0, 250, 154),
+                    Font = new Font("Consolas", 9F, FontStyle.Bold),
+                    AutoSize = true,
+                    Location = new Point(16, 14)
+                };
+
+                var lblDom = new Label { Text = "Escolher Domínio:", Location = new Point(16, 46), AutoSize = true, ForeColor = Color.FromArgb(160, 175, 195) };
+                var cmbDom = new ComboBox
+                {
+                    Location = new Point(16, 66),
+                    Width = 380,
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    BackColor = Color.FromArgb(20, 25, 34),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat
+                };
+                cmbDom.Items.AddRange(new object[] { "SISTEMA", "SAUDE", "FINANCAS", "HABITACAO", "ALIMENTACAO", "EDUCACAO" });
+                cmbDom.SelectedItem = existing != null ? existing.Dominio : _activeDomain;
+
+                var lblTit = new Label { Text = "Missão / Ticket do Dia:", Location = new Point(16, 102), AutoSize = true, ForeColor = Color.FromArgb(160, 175, 195) };
+                var txtTit = new TextBox
+                {
+                    Location = new Point(16, 122),
+                    Width = 380,
+                    BackColor = Color.FromArgb(20, 25, 34),
+                    ForeColor = Color.White,
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Text = existing != null ? existing.Titulo : ""
+                };
+
+                var btnSave = new Button
+                {
+                    Text = "GUARDAR & IR P/ DOMÍNIO",
+                    Location = new Point(16, 168),
+                    Width = 210,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(0, 150, 136),
+                    ForeColor = Color.White,
+                    Font = new Font("Consolas", 8.5F, FontStyle.Bold)
+                };
+                btnSave.FlatAppearance.BorderSize = 0;
+                btnSave.Click += (s, e) =>
+                {
+                    string titulo = txtTit.Text.Trim();
+                    string dom = cmbDom.SelectedItem?.ToString() ?? "SISTEMA";
+                    if (!string.IsNullOrWhiteSpace(titulo))
+                    {
+                        if (existing != null)
+                        {
+                            existing.Dominio = dom;
+                            existing.Titulo = titulo;
+                        }
+                        else
+                        {
+                            tickets.Add(new AgendaTicketEntry
+                            {
+                                Id = "TKT-" + Guid.NewGuid().ToString("N").Substring(0, 4).ToUpperInvariant(),
+                                DataIso = dateIso,
+                                Dominio = dom,
+                                Titulo = titulo,
+                                Concluido = false
+                            });
+                        }
+                        SaveAgendaTickets(tickets);
+                        RefreshCalendarBoldedDates(cal);
+                        _events.Record("TICKET_SET", $"Ticket [{dateIso} | {dom}]: {titulo}");
+                        NavigateToDomain(dom);
+                    }
+                    dlg.Close();
+                };
+
+                var btnDone = new Button
+                {
+                    Text = "CONCLUIR / LIMPAR",
+                    Location = new Point(236, 168),
+                    Width = 160,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(175, 55, 65),
+                    ForeColor = Color.White,
+                    Font = new Font("Consolas", 8.5F, FontStyle.Bold),
+                    Enabled = existing != null
+                };
+                btnDone.FlatAppearance.BorderSize = 0;
+                btnDone.Click += (s, e) =>
+                {
+                    if (existing != null)
+                    {
+                        existing.Concluido = true;
+                        SaveAgendaTickets(tickets);
+                        RefreshCalendarBoldedDates(cal);
+                        _events.Record("TICKET_DONE", $"Ticket concluído [{dateIso}]: {existing.Titulo}");
+                    }
+                    dlg.Close();
+                };
+
+                dlg.Controls.AddRange(new Control[] { lblHeader, lblDom, cmbDom, lblTit, txtTit, btnSave, btnDone });
+                dlg.ShowDialog(this);
+            }
+        }
+
     }
+
 }
 

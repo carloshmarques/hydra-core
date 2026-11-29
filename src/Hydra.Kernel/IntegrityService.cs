@@ -18,6 +18,41 @@ namespace Hydra.Kernel
     {
         private readonly string _templateRoot;
         private readonly string _dataRoot;
+        private void VerifyAndRepairAudioAssets(List<string> notes)
+        {
+            string[] requiredMp3 = { "we_are_connected.mp3", "cylon_command.mp3" };
+            string repoRoot = Directory.GetParent(_dataRoot)?.FullName ?? _dataRoot;
+            string repoAssetsMoods = Path.Combine(repoRoot, "assets", "moods");
+            string oneDriveMoods = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "OneDrive", "Videos", "Moods");
+
+            if (!Directory.Exists(oneDriveMoods))
+                Directory.CreateDirectory(oneDriveMoods);
+
+            int verified = 0;
+            foreach (string file in requiredMp3)
+            {
+                string assetSrc = Path.Combine(repoAssetsMoods, file);
+                string targetDst = Path.Combine(oneDriveMoods, file);
+
+                if (!File.Exists(targetDst) && File.Exists(assetSrc))
+                {
+                    File.Copy(assetSrc, targetDst, overwrite: false);
+                    notes.Add($"Restored audio {file} from assets/moods");
+                }
+                else if (!File.Exists(assetSrc) && File.Exists(targetDst))
+                {
+                    if (!Directory.Exists(repoAssetsMoods)) Directory.CreateDirectory(repoAssetsMoods);
+                    File.Copy(targetDst, assetSrc, overwrite: false);
+                }
+
+                if (File.Exists(targetDst) || File.Exists(assetSrc))
+                    verified++;
+            }
+
+            notes.Add($"Audio assets ({verified}/{requiredMp3.Length}) synced");
+        }
 
         public IntegrityService(string templateRoot = null, string dataRoot = null)
         {
