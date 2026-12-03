@@ -24,6 +24,9 @@
     <Compile Include="codex.py">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="crash_reporter.py">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="database.py">
       <SubType>Code</SubType>
     </Compile>

@@ -1,33 +1,31 @@
 # -*- coding: utf-8 -*-
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 
 class PathResolver:
     def __init__(self, base_dir: Path, db_path: Path):
         self.base_dir = base_dir.resolve()
-        self.db_path = db_path.resolve()
+        self.db_path = db_path
 
     def root(self) -> Path:
-        """Devolve a raiz oficial da aplicacao (./)."""
         return self.base_dir
 
-    def resolve(self, ref_code: str, relative: bool = False) -> Path:
-        """Resolve o caminho fisico de qualquer codigo registado no [index]."""
-        with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute(
-                "SELECT target_path FROM [index] WHERE ref_code = ?",
-                (ref_code.upper(),),
-            ).fetchone()
+    def resolve(self, code: str, relative: bool = False) -> str:
+        conn = sqlite3.connect(self.db_path)
+        row = conn.execute(
+            "SELECT dir_path FROM [index] WHERE dir_code = ?",
+            (code.upper(),),
+        ).fetchone()
+        conn.close()
 
-        if row is None:
-            raise KeyError(f"Codigo '{ref_code}' nao encontrado no [index].")
+        if not row:
+            raise KeyError(f"Directory code '{code}' not found in kernel.sqlite [index].")
 
-        full_path = Path(row[0])
+        resolved = Path(row[0])
         if relative:
             try:
-                return Path(".") / full_path.relative_to(self.base_dir)
+                return str(resolved.relative_to(self.base_dir))
             except ValueError:
-                return full_path
-        return full_path
-
+                return str(resolved)
+        return str(resolved)

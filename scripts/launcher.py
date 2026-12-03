@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import os
 import re
 import subprocess
@@ -13,11 +14,12 @@ from rich import box
 
 console = Console()
 
-GITHUB_ROOT = Path(r"H:\Github")
-HYDRA_CORE = GITHUB_ROOT / "hydra-core"
+HYDRA_CORE = Path(__file__).resolve().parent.parent
+GITHUB_ROOT = HYDRA_CORE.parent
 SPECIAL_REPO = GITHUB_ROOT / "carloshmarques"
 ROADMAP_MD = HYDRA_CORE / "_docs" / "roadmap.md"
 HYDRA_BAT = HYDRA_CORE / "HydraOS.bat"
+
 
 
 def get_git_status(repo_path: Path) -> tuple[str, str]:

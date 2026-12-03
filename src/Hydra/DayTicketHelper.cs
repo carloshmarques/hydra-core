@@ -1,39 +1,100 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data.SQLite;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Windows.Forms;
 using Hydra.Kernel;
-using Newtonsoft.Json;
 
 namespace Hydra
 {
     public static class DayTicketHelper
     {
-        private static string StoragePath =>
-            Path.Combine(new HostDriverService().ActiveDataDir, "tickets_agenda.json");
+        private static string SqlitePath => new HostDriverService().SqlitePath;
+
+        private static void EnsureTable(SQLiteConnection conn)
+        {
+            string sql = @"
+                CREATE TABLE IF NOT EXISTS agenda_tickets (
+                    ticket_id  TEXT PRIMARY KEY,
+                    data_iso   TEXT NOT NULL,
+                    dominio    TEXT NOT NULL,
+                    titulo     TEXT NOT NULL,
+                    concluido  INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );";
+            using (var cmd = new SQLiteCommand(sql, conn))
+            {
+                cmd.ExecuteNonQuery();
+            }
+        }
 
         public static List<AgendaTicketEntry> LoadTickets()
         {
-            string path = StoragePath;
-            if (!File.Exists(path)) return new List<AgendaTicketEntry>();
+            var list = new List<AgendaTicketEntry>();
+            string dbPath = SqlitePath;
+            if (!File.Exists(dbPath)) return list;
+
             try
             {
-                var arr = JsonConvert.DeserializeObject<AgendaTicketEntry[]>(File.ReadAllText(path, Encoding.UTF8));
-                return arr != null ? new List<AgendaTicketEntry>(arr) : new List<AgendaTicketEntry>();
+                using (var conn = new SQLiteConnection($"Data Source={dbPath};Version=3;"))
+                {
+                    conn.Open();
+                    EnsureTable(conn);
+
+                    using (var cmd = new SQLiteCommand("SELECT ticket_id, data_iso, dominio, titulo, concluido FROM agenda_tickets ORDER BY data_iso ASC;", conn))
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new AgendaTicketEntry
+                            {
+                                Id = reader["ticket_id"]?.ToString(),
+                                DataIso = reader["data_iso"]?.ToString(),
+                                Dominio = reader["dominio"]?.ToString(),
+                                Titulo = reader["titulo"]?.ToString(),
+                                Concluido = Convert.ToInt32(reader["concluido"]) == 1
+                            });
+                        }
+                    }
+                }
             }
-            catch { return new List<AgendaTicketEntry>(); }
+            catch { }
+            return list;
         }
 
-        public static void SaveTickets(List<AgendaTicketEntry> tickets)
+        public static void UpsertTicket(AgendaTicketEntry ticket)
         {
+            string dbPath = SqlitePath;
+            if (!File.Exists(dbPath)) return;
+
             try
             {
-                string path = StoragePath;
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(path, JsonConvert.SerializeObject(tickets, Formatting.Indented), Encoding.UTF8);
+                using (var conn = new SQLiteConnection($"Data Source={dbPath};Version=3;"))
+                {
+                    conn.Open();
+                    EnsureTable(conn);
+
+                    string sql = @"
+                        INSERT INTO agenda_tickets (ticket_id, data_iso, dominio, titulo, concluido, created_at)
+                        VALUES (@id, @dt, @dom, @tit, @done, @now)
+                        ON CONFLICT(ticket_id) DO UPDATE SET
+                            data_iso  = excluded.data_iso,
+                            dominio   = excluded.dominio,
+                            titulo    = excluded.titulo,
+                            concluido = excluded.concluido;";
+                    using (var cmd = new SQLiteCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", ticket.Id);
+                        cmd.Parameters.AddWithValue("@dt", ticket.DataIso);
+                        cmd.Parameters.AddWithValue("@dom", ticket.Dominio);
+                        cmd.Parameters.AddWithValue("@tit", ticket.Titulo);
+                        cmd.Parameters.AddWithValue("@done", ticket.Concluido ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@now", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        cmd.ExecuteNonQuery();
+                    }
+                }
             }
             catch { }
         }
@@ -46,7 +107,7 @@ namespace Hydra
 
             foreach (var t in tickets)
             {
-                if (!t.Concluido && DateTime.TryParse(t.DataIso, out DateTime dt) && dt.Date > today)
+                if (!t.Concluido && DateTime.TryParse(t.DataIso, out DateTime dt) && dt.Date >= today)
                     futureDates.Add(dt.Date);
             }
 
@@ -78,7 +139,7 @@ namespace Hydra
                 dlg.ForeColor = Color.FromArgb(225, 232, 240);
                 dlg.Font = new Font("Consolas", 9.5F, FontStyle.Regular);
 
-                string badge = selectedDate.Date > DateTime.Today ? "[DATA FUTURA -> NEGRITO]" : "[HOJE / HISTÓRICO]";
+                string badge = selectedDate.Date > DateTime.Today ? "[EVENTO FUTURO -> NEGRITO]" : "[HOJE / HISTÓRICO]";
                 var lblHeader = new Label
                 {
                     Text = $"DATA: {selectedDate:dd/MM/yyyy}  {badge}",
@@ -130,23 +191,16 @@ namespace Hydra
                     string dom = cmbDom.SelectedItem?.ToString() ?? "SISTEMA";
                     if (!string.IsNullOrWhiteSpace(titulo))
                     {
-                        if (existing != null)
+                        var entry = existing ?? new AgendaTicketEntry
                         {
-                            existing.Dominio = dom;
-                            existing.Titulo = titulo;
-                        }
-                        else
-                        {
-                            tickets.Add(new AgendaTicketEntry
-                            {
-                                Id = "TKT-" + Guid.NewGuid().ToString("N").Substring(0, 4).ToUpperInvariant(),
-                                DataIso = dateIso,
-                                Dominio = dom,
-                                Titulo = titulo,
-                                Concluido = false
-                            });
-                        }
-                        SaveTickets(tickets);
+                            Id = "TKT-" + Guid.NewGuid().ToString("N").Substring(0, 4).ToUpperInvariant(),
+                            DataIso = dateIso,
+                            Concluido = false
+                        };
+                        entry.Dominio = dom;
+                        entry.Titulo = titulo;
+
+                        UpsertTicket(entry);
                         RefreshCalendarBoldedDates(cal);
                         events?.Record("TICKET_SET", $"Ticket [{dateIso} | {dom}]: {titulo}");
                         navigateAction?.Invoke(dom);
@@ -172,19 +226,17 @@ namespace Hydra
                     if (existing != null)
                     {
                         existing.Concluido = true;
-                        SaveTickets(tickets);
+                        UpsertTicket(existing);
                         RefreshCalendarBoldedDates(cal);
                         events?.Record("TICKET_DONE", $"Ticket concluído [{dateIso}]: {existing.Titulo}");
                     }
                     dlg.Close();
                 };
-
                 dlg.Controls.AddRange(new Control[] { lblHeader, lblDom, cmbDom, lblTit, txtTit, btnSave, btnDone });
                 dlg.ShowDialog(owner);
             }
         }
     }
-
     public sealed class AgendaTicketEntry
     {
         public string Id { get; set; }
@@ -194,3 +246,4 @@ namespace Hydra
         public bool Concluido { get; set; }
     }
 }
+

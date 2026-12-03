@@ -17,6 +17,7 @@ class Session:
         self.session_dir = self.logs_root / self.session_id
         self.log_file = self.session_dir / "session_logs.txt"
         self._tray_proc = None
+        self._saved_hwnd = None
 
     def report(self, code: str, action_msg: str, result_msg: str) -> None:
         tag_action = get_entry(self.db_path, code)["code"]
@@ -44,9 +45,9 @@ class Session:
         )
 
     def send_to_tray(self) -> None:
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
-        if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 0)
+        self._saved_hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        if self._saved_hwnd:
+            ctypes.windll.user32.ShowWindow(self._saved_hwnd, 0)
 
         if self._tray_proc is None or self._tray_proc.poll() is not None:
             ps_tray = (
@@ -71,38 +72,33 @@ class Session:
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
 
-            def restore_from_tray(self) -> None:
-                if self._tray_proc is not None and self._tray_proc.poll() is None:
-                    subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(self._tray_proc.pid)],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    self._tray_proc = None
-
+    def restore_from_tray(self) -> None:
+        if self._tray_proc is not None and self._tray_proc.poll() is None:
             subprocess.run(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-Command",
-                    "Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -eq 0 } | Stop-Process -Force",
-                ],
+                ["taskkill", "/F", "/T", "/PID", str(self._tray_proc.pid)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW,
             )
+            self._tray_proc = None
 
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
-        if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 5)
-            ctypes.windll.user32.ShowWindow(hwnd, 9)
-            ctypes.windll.user32.BringWindowToTop(hwnd)
-            ctypes.windll.user32.SetForegroundWindow(hwnd)
+        subprocess.run(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -eq 0 } | Stop-Process -Force",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
 
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
-        if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 9)
-            ctypes.windll.user32.SetForegroundWindow(hwnd)
+        target_hwnd = self._saved_hwnd or ctypes.windll.kernel32.GetConsoleWindow()
+        if target_hwnd:
+            ctypes.windll.user32.ShowWindow(target_hwnd, 5)
+            ctypes.windll.user32.ShowWindow(target_hwnd, 9)
+            ctypes.windll.user32.BringWindowToTop(target_hwnd)
+            ctypes.windll.user32.SetForegroundWindow(target_hwnd)
 
     def open_vscode(self) -> None:
         subprocess.Popen(["code", str(self.base_dir)], shell=True)
