@@ -10,6 +10,8 @@ node_modules/
 vendor/
 var/
 .tmp/
+__pycache__/
+*.py[cod]
 
 # IDEs & Editors
 .vs/
@@ -30,32 +32,27 @@ ignore.*
 *.pem
 *.key
 
-# Dados Vivos Pessoais, Instâncias & Cofre Privado (NUNCA vão para o Git)
-data/
-Data/
-_docs/
-_data/
-_posts/
-_drafts/
-_site/
-.markdowndb/
-.github
-assets
-scripts
-Sessionmanager
+# Dados Vivos Pessoais, Logs de Sessao & Cofre Privado (NUNCA vao para o Git)
+/data/
+/Data/
+/_data/
+/_posts/
+/_drafts/
+/_site/
+/.markdowndb/
+_app/_data/vault/*.sqlite
+_app/_data/vault/*.db
 
 # Media Pesada Local (MP3 / Imagens de Moods)
 assets/moods/
 
-# Temporários SQLite & DB Browser
+# Temporarios SQLite & DB Browser
 *.sqbpro
 *-journal
 *-wal
 *-shm
 *.bak*
-data/*.sqlite
-data/*.db
-Data/*.sqlite
-Data/*.db
+*.sqlite
+*.db
 
 ###< carloshmarques/hydra-core ###
