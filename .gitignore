@@ -1,0 +1,54 @@
+###> carloshmarques/hydra-core ###
+
+# Build & Dependencies
+build/
+dist/
+bin/
+obj/
+packages/
+node_modules/
+vendor/
+var/
+.tmp/
+__pycache__/
+*.py[cod]
+
+# IDEs & Editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Ignored Files & Logs
+ignore.*
+*.ignore.*
+*.log
+
+# Environment Variables & Secrets
+.env
+.env.test
+.env.local
+*.pem
+*.key
+
+/data/
+/Data/
+_data/_docs/*
+_app/_data/vault/*
+
+# Media Pesada Local (MP3 / Imagens de Moods)
+assets/moods/
+
+# Temporarios SQLite & DB Browser
+*.sqbpro
+*-journal
+*-wal
+*-shm
+*.bak*
+*.sqlite
+*.db
+!_app/_data/templates/vault/kernel.sqlite
+
+
+###< carloshmarques/hydra-core ###
