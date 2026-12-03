@@ -1,7 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Hydra.Kernel;
 using System.Runtime.InteropServices;
@@ -13,6 +16,9 @@ namespace Hydra
 {
     public partial class Form1 : Form
     {
+        [DllImport("winmm.dll")]
+        private static extern long mciSendString(string command, StringBuilder returnValue, int returnLength, IntPtr winHandle);
+
         private readonly HostDriverService _driver = new HostDriverService();
         private readonly IntegrityService _integrity = new IntegrityService();
         private readonly EventHorizonService _events = new EventHorizonService();
@@ -23,6 +29,7 @@ namespace Hydra
         private readonly StargateChevronAuth _stargate = new StargateChevronAuth();
 
         private readonly List<string> _bootLogBuffer = new List<string>();
+        private readonly PictureBox[] _chevronBoxes = new PictureBox[8];
         private TerminalControl _terminal;
         private string _authenticatedUser = "carlo";
         private int _driverStep = 0;
@@ -46,9 +53,183 @@ namespace Hydra
             progressBar1.Value = 0;
             progressBar1.Visible = false;
 
+            BuildStargateChevronGrid();
+
             this.Shown += Form1_Shown;
             this.Resize += (s, e) => CenterLayoutToCameraAxis();
             this.FormClosing += Form1_FormClosing;
+        }
+
+        private void BuildStargateChevronGrid()
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                Panel hostPanel = (i < 4) ? panel1 : panel2;
+                var box = new PictureBox
+                {
+                    Size = new Size(76, 76),
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    BackColor = Color.FromArgb(6, 10, 14),
+                    BorderStyle = BorderStyle.FixedSingle,
+                    Image = RenderHydraGlyphBitmap(i, active: false)
+                };
+                _chevronBoxes[i] = box;
+                hostPanel.Controls.Add(box);
+            }
+            LayoutChevronBoxes();
+        }
+
+        private void LayoutChevronBoxes()
+        {
+            if (_chevronBoxes[0] == null) return;
+            for (int side = 0; side < 2; side++)
+            {
+                Panel p = side == 0 ? panel1 : panel2;
+                int boxSize = 76;
+                int gap = 24;
+                int totalHeight = (boxSize * 4) + (gap * 3);
+                int startY = Math.Max(40, (p.ClientSize.Height - totalHeight) / 2);
+                int x = (p.ClientSize.Width - boxSize) / 2;
+
+                for (int row = 0; row < 4; row++)
+                {
+                    int idx = (side * 4) + row;
+                    _chevronBoxes[idx].Location = new Point(x, startY + row * (boxSize + gap));
+                }
+            }
+        }
+
+        private void ResetStargateVisuals()
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                if (_chevronBoxes[i] != null)
+                {
+                    var old = _chevronBoxes[i].Image;
+                    _chevronBoxes[i].Image = RenderHydraGlyphBitmap(i, active: false);
+                    old?.Dispose();
+                }
+            }
+        }
+
+        private void OnTerminalChevronEngaged(int stepIndex, string codeName)
+        {
+            if (stepIndex == 1)
+            {
+                string scanGif = ResolveAssetFile("img", "gif", "Scanning Artificial Intelligence GIF by xponentialdesign.gif");
+                if (File.Exists(scanGif))
+                {
+                    pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
+                    pictureBox1.ImageLocation = scanGif;
+                    pictureBox1.Visible = true;
+                }
+            }
+
+            if (stepIndex >= 1 && stepIndex <= 8)
+            {
+                int boxIdx = stepIndex - 1;
+                var old = _chevronBoxes[boxIdx].Image;
+                _chevronBoxes[boxIdx].Image = RenderHydraGlyphBitmap(boxIdx, active: true);
+                old?.Dispose();
+            }
+            else if (stepIndex == 10)
+            {
+                pictureBox1.ImageLocation = null;
+                var old = pictureBox1.Image;
+                pictureBox1.Image = RenderGenericLoginIconOnObsidian(pictureBox1.Width > 0 ? pictureBox1.Width : 120);
+                old?.Dispose();
+            }
+        }
+
+        private static string ResolveAssetFile(params string[] relativeParts)
+        {
+            DirectoryInfo dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(new[] { dir.FullName, "assets" }.Concat(relativeParts).ToArray());
+                if (File.Exists(candidate)) return candidate;
+                dir = dir.Parent;
+            }
+            return string.Empty;
+        }
+
+        private static Bitmap RenderHydraGlyphBitmap(int index, bool active)
+        {
+            string[] glyphs = { "⟁", "⧖", "⟠", "⌬", "⧇", "⟐", "⧓", "⟇" };
+            string[] codes = { "CH-01", "CH-02", "CH-03", "CH-04", "CH-05", "CH-06", "CH-07", "CH-08" };
+
+            var bmp = new Bitmap(76, 76);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(active ? Color.FromArgb(8, 22, 32) : Color.FromArgb(4, 6, 10));
+
+                Color border = active ? Color.Gold : Color.FromArgb(24, 52, 68);
+                Color glyphColor = active ? Color.FromArgb(95, 195, 225) : Color.FromArgb(35, 65, 82);
+
+                using (var pen = new Pen(border, active ? 2f : 1f))
+                {
+                    g.DrawRectangle(pen, 2, 2, 71, 71);
+                    if (active)
+                        g.DrawEllipse(pen, 11, 8, 53, 53);
+                }
+
+                using (var fnt = new Font("Segoe UI Symbol", 22F, FontStyle.Bold))
+                using (var brush = new SolidBrush(glyphColor))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                {
+                    g.DrawString(glyphs[index % glyphs.Length], fnt, brush, new RectangleF(0, 4, 76, 54), sf);
+                }
+
+                using (var subFnt = new Font("Consolas", 7.5F, FontStyle.Bold))
+                using (var subBrush = new SolidBrush(active ? Color.Gold : Color.FromArgb(45, 75, 90)))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center })
+                {
+                    g.DrawString(codes[index % codes.Length], subFnt, subBrush, new RectangleF(0, 58, 76, 15), sf);
+                }
+            }
+            return bmp;
+        }
+
+        private static Bitmap RenderGenericLoginIconOnObsidian(int size)
+        {
+            int s = Math.Max(80, size);
+            var canvas = new Bitmap(s, s);
+            using (var g = Graphics.FromImage(canvas))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Black);
+
+                string icoPath = ResolveAssetFile("img", "svg", "usr-ico.png");
+                if (File.Exists(icoPath))
+                {
+                    using (var raw = new Bitmap(icoPath))
+                    {
+                        var converted = new Bitmap(raw.Width, raw.Height);
+                        for (int y = 0; y < raw.Height; y++)
+                        {
+                            for (int x = 0; x < raw.Width; x++)
+                            {
+                                Color px = raw.GetPixel(x, y);
+                                int brightness = (px.R + px.G + px.B) / 3;
+                                if (brightness > 200)
+                                    converted.SetPixel(x, y, Color.Black);
+                                else
+                                    converted.SetPixel(x, y, Color.FromArgb(95, 195, 225));
+                            }
+                        }
+                        int pad = s / 6;
+                        g.DrawImage(converted, pad, pad, s - pad * 2, s - pad * 2);
+                        converted.Dispose();
+                    }
+                }
+
+                using (var pen = new Pen(Color.MediumSpringGreen, 2.2f))
+                {
+                    g.DrawEllipse(pen, 4, 4, s - 9, s - 9);
+                }
+            }
+            return canvas;
         }
 
         private void Form1_Shown(object sender, EventArgs e)
@@ -74,8 +255,8 @@ namespace Hydra
                 pictureBox1.Left = (pictureBox1.Parent.ClientSize.Width - pictureBox1.Width) / 2;
             if (label3.Parent != null)
                 label3.Left = (label3.Parent.ClientSize.Width - label3.Width) / 2;
+            LayoutChevronBoxes();
         }
-
         private void timer1_Tick(object sender, EventArgs e)
         {
             try
@@ -90,7 +271,6 @@ namespace Hydra
                         progressBar1.Value = 25;
                         _driverStep++;
                         break;
-
                     case 1:
                         string step2 = _driver.Step2_WriteInitialHostFromDefaults();
                         _bootLogBuffer.Add($"[OK] {step2}");
@@ -98,7 +278,6 @@ namespace Hydra
                         progressBar1.Value = 50;
                         _driverStep++;
                         break;
-
                     case 2:
                         string step3 = _driver.Step3_SyncWithSqlite();
                         _bootLogBuffer.Add($"[OK] {step3}");
@@ -106,7 +285,6 @@ namespace Hydra
                         progressBar1.Value = 75;
                         _driverStep++;
                         break;
-
                     case 3:
                         IntegrityReport integrity = _integrity.VerifyAndRepair();
                         _bootLogBuffer.Add($"[OK] {integrity.Summary}");
@@ -115,14 +293,12 @@ namespace Hydra
                         progressBar1.Value = 90;
                         _driverStep++;
                         break;
-
                     case 4:
                         progressBar1.Value = 100;
                         timer1.Stop();
                         progressBar1.Visible = false;
                         pictureBox2.Visible = false;
                         pictureBox2.SendToBack();
-
                         MountTerminalInPanel11();
                         break;
                 }
@@ -136,11 +312,9 @@ namespace Hydra
                 Debug.WriteLine($"[DRIVER ERROR] {ex}");
                 progressBar1.Visible = false;
                 pictureBox2.Visible = true;
-
                 MountTerminalInPanel11();
             }
         }
-
         private void MountTerminalInPanel11()
         {
             panel11.Controls.Clear();
@@ -148,34 +322,33 @@ namespace Hydra
             {
                 Dock = DockStyle.Fill
             };
+            _terminal.ChevronStepEngaged += OnTerminalChevronEngaged;
             _terminal.LoginSucceeded += OnTerminalLoginSucceeded;
-            _terminal.LogoutRequested += () => _terminal.ResetToLoginPrompt();
+            _terminal.LogoutRequested += () =>
+            {
+                ResetStargateVisuals();
+                _terminal.ResetToLoginPrompt();
+            };
             _terminal.RebootRequested += () => Application.Restart();
             _terminal.PowerOffRequested += () => Application.Exit();
-
             panel11.Controls.Add(_terminal);
             _terminal.StartNarrative(_bootLogBuffer);
         }
-
         private void OnTerminalLoginSucceeded(string username)
         {
             _authenticatedUser = string.IsNullOrWhiteSpace(username) ? "carlo" : username.Trim();
             string displayUser = _authenticatedUser.Substring(0, 1).ToUpperInvariant() + _authenticatedUser.Substring(1);
-
             StargateAuthResult auth = _stargate.EngageDialSequence(_authenticatedUser, _authenticatedUser);
             _session.LogEvent("STARGATE_LOCK", $"Token={auth.StellarSessionToken} | Origin={auth.OriginCoordinate}");
             _events.Record("SYS_STARGATE_OPEN", $"Event horizon locked for {displayUser} [{auth.StellarSessionToken}]");
-
             var mediaDriver = new MediaCuratorDriver();
             string moodsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Videos", "Moods");
             string voivodSample = File.Exists(Path.Combine(moodsDir, "we_are_connected.mp3"))
-                ? Path.Combine(moodsDir, "we_are_connected.mp3")
-                : mediaDriver.ResolveSoundAssetPath("we_are_connected.mp3");
+            ? Path.Combine(moodsDir, "we_are_connected.mp3")
+            : mediaDriver.ResolveSoundAssetPath("we_are_connected.mp3");
             string cylonMp3 = File.Exists(Path.Combine(moodsDir, "cylon_command.mp3"))
-                ? Path.Combine(moodsDir, "cylon_command.mp3")
-                : mediaDriver.ResolveSoundAssetPath("cylon_command.mp3");
-
-
+            ? Path.Combine(moodsDir, "cylon_command.mp3")
+            : mediaDriver.ResolveSoundAssetPath("cylon_command.mp3");
             if (!string.IsNullOrEmpty(voivodSample) && File.Exists(voivodSample))
             {
                 PlayAudioChainAsync(voivodSample, cylonMp3);
@@ -186,116 +359,55 @@ namespace Hydra
                 if (!string.IsNullOrEmpty(cylonMp3) && File.Exists(cylonMp3))
                     PlayAudioChainAsync(cylonMp3, null);
             }
-
             var mountTimer = new System.Windows.Forms.Timer { Interval = 2200 };
-
             mountTimer.Tick += (s, e) =>
             {
                 mountTimer.Stop();
                 mountTimer.Dispose();
-                MountDesktopView();
+                _handoverToDesktop = true;
+                var desktop = new Desktop(_session, _emphaticPause, _voice, _events);
+                desktop.FormClosed += (ds, de) =>
+                {
+                    if (_session.CurrentState == SessionState.Restarting)
+                        Application.Restart();
+                    else
+                        Application.Exit();
+                };
+                desktop.Show();
+                this.Hide();
             };
             mountTimer.Start();
         }
-
-        [DllImport("winmm.dll", CharSet = CharSet.Auto)]
-        private static extern int mciSendString(string command, StringBuilder buffer, int bufferSize, IntPtr hwndCallback);
-
-        private static void PlayAudioChainAsync(string firstMp3, string secondMp3)
+        private void PlayAudioChainAsync(string firstPath, string secondPath)
         {
-            var t = new Thread(() =>
+            Task.Run(() =>
             {
-                PlayMp3OnStaThread(firstMp3);
-                if (!string.IsNullOrEmpty(secondMp3) && File.Exists(secondMp3))
+                try
                 {
-                    PlayMp3OnStaThread(secondMp3);
+                    if (!string.IsNullOrEmpty(firstPath) && File.Exists(firstPath))
+                    {
+                        mciSendString("close hydra_s1", null, 0, IntPtr.Zero);
+                        mciSendString($"open \"{firstPath}\" type mpegvideo alias hydra_s1", null, 0, IntPtr.Zero);
+                        mciSendString("play hydra_s1 wait", null, 0, IntPtr.Zero);
+                        mciSendString("close hydra_s1", null, 0, IntPtr.Zero);
+                    }
+                    if (!string.IsNullOrEmpty(secondPath) && File.Exists(secondPath))
+                    {
+                        mciSendString("close hydra_s2", null, 0, IntPtr.Zero);
+                        mciSendString($"open \"{secondPath}\" type mpegvideo alias hydra_s2", null, 0, IntPtr.Zero);
+                        mciSendString("play hydra_s2", null, 0, IntPtr.Zero);
+                    }
                 }
+                catch { }
             });
-            t.SetApartmentState(ApartmentState.STA);
-            t.IsBackground = true;
-            t.Start();
-        }
-
-        private static void PlayMp3OnStaThread(string filePath)
-        {
-            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return;
-            try
-            {
-                var player = new System.Windows.Media.MediaPlayer();
-                bool finished = false;
-                player.MediaEnded += (s, e) => finished = true;
-                player.MediaFailed += (s, e) => finished = true;
-
-                player.Open(new Uri(filePath, UriKind.Absolute));
-                player.Volume = 1.0;
-                player.Play();
-
-                DateTime timeout = DateTime.Now.AddSeconds(15);
-                while (!finished && DateTime.Now < timeout)
-                {
-                    Application.DoEvents();
-                    Thread.Sleep(50);
-                }
-
-                player.Close();
-            }
-            catch { }
-        }
-
-
-        private static void PlaySingleMp3Blocking(string filePath, string alias)
-        {
-            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return;
-            try
-            {
-                mciSendString($"close {alias}", null, 0, IntPtr.Zero);
-                mciSendString($"open \"{filePath}\" type mpegvideo alias {alias}", null, 0, IntPtr.Zero);
-
-                var lenBuf = new StringBuilder(64);
-                mciSendString($"status {alias} length", lenBuf, lenBuf.Capacity, IntPtr.Zero);
-                int.TryParse(lenBuf.ToString(), out int durationMs);
-
-                mciSendString($"play {alias}", null, 0, IntPtr.Zero);
-                Thread.Sleep(durationMs > 0 ? durationMs + 150 : 4000);
-                mciSendString($"close {alias}", null, 0, IntPtr.Zero);
-            }
-            catch { }
-        }
-
-        private void MountDesktopView()
-        {
-            _handoverToDesktop = true;
-            _events.Record("SYS_DESKTOP_LAUNCH", $"Transição do Booter para Desktop Shell (Pure Obsidian) [{_authenticatedUser}]");
-
-            var mainDesktop = new Desktop(_session, _emphaticPause, _voice, _events);
-            mainDesktop.FormClosed += (s, args) =>
-            {
-                _events.Record("SYS_POWEROFF", "Desktop Shell encerrado");
-                _emphaticPause.Dispose();
-                _session.Dispose();
-                _voice.Dispose();
-                Application.Exit();
-            };
-
-            mainDesktop.Show();
-            mainDesktop.BringToFront();
-            this.Hide();
         }
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
             if (!_handoverToDesktop)
             {
-                _events.Record("SYS_BOOT_ABORT", "Arranque interrompido no Booter");
-                _emphaticPause.Dispose();
-                _session.Dispose();
-                _voice.Dispose();
+                _session.LogOut();
             }
-        }
-
-        private void pictureBox2_Click(object sender, EventArgs e)
-        {
-            Application.Exit();
         }
     }
 }

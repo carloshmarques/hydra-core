@@ -54,6 +54,8 @@ namespace Hydra
         public event Action LogoutRequested;
         public event Action RebootRequested;
         public event Action PowerOffRequested;
+        public event Action<int, string> ChevronStepEngaged;
+
 
         public TerminalControl(
             HydraVoiceService voice = null,
@@ -277,8 +279,10 @@ namespace Hydra
                 AppendLine($"{prefix} {step.CodeName} -> {step.Telemetry}");
                 if (!_isFastBoot && (step.Index == 7 || step.Index == 10))
                     _voice.SpeakAsync(step.VoiceCue, interruptCurrent: true);
+                ChevronStepEngaged?.Invoke(step.Index, step.CodeName);
                 return;
             }
+
             _stargateTimer.Stop();
             AppendLine($"[OK] Access granted. Welcome back, {_authenticatedUserToLaunch} [su].");
             AppendLine("[OK] Mounting Desktop environment...");
@@ -316,6 +320,8 @@ namespace Hydra
             if (_state == TerminalState.BootNarrative || _state == TerminalState.DialingStargate)
             {
                 e.Handled = true;
+                
+
                 return;
             }
             if (!char.IsControl(e.KeyChar))
