@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 from datetime import datetime
@@ -16,7 +17,7 @@ GITHUB_ROOT = Path(r"H:\Github")
 HYDRA_CORE = GITHUB_ROOT / "hydra-core"
 SPECIAL_REPO = GITHUB_ROOT / "carloshmarques"
 ROADMAP_MD = HYDRA_CORE / "_docs" / "roadmap.md"
-HYDRA_EXE = HYDRA_CORE / "src" / "Hydra" / "bin" / "Debug" / "Hydra.exe"
+HYDRA_BAT = HYDRA_CORE / "HydraOS.bat"
 
 
 def get_git_status(repo_path: Path) -> tuple[str, str]:
@@ -40,7 +41,6 @@ def get_git_status(repo_path: Path) -> tuple[str, str]:
 
 
 def parse_roadmap_phases(md_path: Path) -> list[tuple[str, str, int, int]]:
-    """Lê secções ### do roadmap.md e conta tarefas [x] vs [ ]."""
     if not md_path.exists():
         return []
 
@@ -93,7 +93,6 @@ def draw_dashboard():
         )
     )
 
-    # Tabela de Repositórios
     repo_tbl = Table(box=box.SIMPLE_HEAVY, border_style="grey35", expand=True)
     repo_tbl.add_column("Repositório", style="bold white", width=22)
     repo_tbl.add_column("Branch", style="magenta", width=12)
@@ -106,7 +105,6 @@ def draw_dashboard():
 
     console.print(repo_tbl)
 
-    # Tabela Gantt dinâmica lida do roadmap.md
     gantt_tbl = Table(
         title="[bold cyan]GANTT DINÂMICO (LIDO DE _docs/roadmap.md)[/bold cyan]",
         box=box.ROUNDED,
@@ -135,7 +133,6 @@ def draw_dashboard():
             st, col = "[gold1]PENDENTE[/gold1]", "gold1"
         gantt_tbl.add_row(title[:38], f"{done}/{total}", st, render_gantt_bar(pct, color=col))
 
-    # Linha extra para o Special Repo / Site
     gantt_tbl.add_row(
         "Special Repo / Site & Posts",
         "site",
@@ -150,18 +147,22 @@ def main():
     while True:
         draw_dashboard()
         console.print("\n[bold cyan]Escolha o arranque:[/bold cyan]")
-        console.print("  [bold][/bold] Lançar [cyan]HYDRA OS 777[/cyan] (Hydra.exe)")
-        console.print("  [bold][/bold] Abrir [cyan]hydra-core[/cyan] no VS Code")
-        console.print("  [bold][/bold] Abrir [magenta]carloshmarques[/magenta] (Special Repo / Site) no VS Code")
-        console.print("  [bold][/bold] Abrir [yellow]Visual Studio 2022[/yellow] (Hydra.sln)")
-        console.print("  [bold][/bold] Sair\n")
+        console.print("  [bold][1][/bold] Lançar [cyan]HYDRA OS 777[/cyan] (HydraOS.bat)")
+        console.print("  [bold][2][/bold] Abrir [cyan]hydra-core[/cyan] no VS Code")
+        console.print("  [bold][3][/bold] Abrir [magenta]carloshmarques[/magenta] (Special Repo / Site) no VS Code")
+        console.print("  [bold][4][/bold] Abrir [yellow]Visual Studio 2022[/yellow] (Hydra.sln)")
+        console.print("  [bold][0][/bold] Sair\n")
 
         op = Prompt.ask("Opção", choices=["1", "2", "3", "4", "0"], default="1")
         if op == "1":
-            if HYDRA_EXE.exists():
-                subprocess.Popen([str(HYDRA_EXE)], cwd=str(HYDRA_EXE.parent))
+            if HYDRA_BAT.exists():
+                subprocess.Popen(
+                    ["cmd.exe", "/c", str(HYDRA_BAT)],
+                    cwd=str(HYDRA_CORE),
+                    creationflags=subprocess.CREATE_NEW_CONSOLE,
+                )
             else:
-                console.print("[yellow]Compila primeiro o Hydra.sln no Visual Studio (F6).[/yellow]")
+                console.print(f"[yellow]HydraOS.bat não encontrado em {HYDRA_BAT}.[/yellow]")
                 input("Enter para continuar...")
         elif op == "2":
             subprocess.Popen(["code", str(HYDRA_CORE)], shell=True)
@@ -176,5 +177,4 @@ def main():
 
 
 if __name__ == "__main__":
-    import os
     main()
