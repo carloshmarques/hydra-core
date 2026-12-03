@@ -34,7 +34,7 @@ ignore.*
 
 /data/
 /Data/
-_data/_docs/*
+
 _app/_data/vault/*
 
 # Media Pesada Local (MP3 / Imagens de Moods)
