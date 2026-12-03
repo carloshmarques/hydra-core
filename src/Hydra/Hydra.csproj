@@ -99,6 +99,7 @@
     <Compile Include="KittScannerBar.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="MoodReactionHelper.cs" />
     <Compile Include="OmeuDiaView.cs.cs">
       <SubType>UserControl</SubType>
     </Compile>

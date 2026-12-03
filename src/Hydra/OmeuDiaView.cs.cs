@@ -26,9 +26,10 @@ namespace Hydra
         private TextBox _txtNovaAdenda;
         private int _selectedEntradaId = -1;
 
-        public OmeuDiaView(string activeDataDir, HydraNotifyService notify = null)
+        public OmeuDiaView(string vaultOrDataDir, HydraNotifyService notify = null)
         {
-            _sqlitePath = Path.Combine(activeDataDir, "sistema.sqlite");
+            _sqlitePath = new HostDriverService().SqlitePath;
+
             _notify = notify;
 
             this.Dock = DockStyle.Fill;

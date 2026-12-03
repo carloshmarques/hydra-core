@@ -637,7 +637,18 @@ namespace Hydra
                 if (_txtKeelixLiveSearch.Text.StartsWith("Search Codex"))
                     _txtKeelixLiveSearch.Clear();
             };
-            _txtKeelixLiveSearch.TextChanged += (s, e) => PerformLiveCodexSearch(_txtKeelixLiveSearch.Text);
+            _txtKeelixLiveSearch.TextChanged += (s, e) =>
+            {
+                PerformLiveCodexSearch(_txtKeelixLiveSearch.Text);
+                MoodReactionHelper.EvaluateTextAndReact(_txtKeelixLiveSearch.Text, _picUser, quip =>
+                {
+                    ShowEmpathyToast(new HydraNoticeEventArgs("HYDRA // CHALAÇA", quip, HydraNoticeLevel.Empathy));
+
+                });
+            };
+
+
+
             _lblKeelixLiveFeed = new ToolStripLabel
             {
                 ForeColor = Color.FromArgb(135, 165, 190),
@@ -1116,8 +1127,9 @@ namespace Hydra
         private void OpenCaptainsLogView()
         {
             var hostDriver = new HostDriverService();
+            string vaultDir = Path.GetDirectoryName(hostDriver.SqlitePath);
             _pnlWorkspaceOutlet.Controls.Clear();
-            var logView = new OmeuDiaView(hostDriver.ActiveDataDir, _notify);
+            var logView = new OmeuDiaView(vaultDir, _notify);
             _pnlWorkspaceOutlet.Controls.Add(logView);
             RegisterTaskbarInterface("CAPTAIN-LOG");
         }
@@ -1587,6 +1599,7 @@ namespace Hydra
                 _events.Record("SYS_POWEROFF", "PowerOff clicked from Desktop top bar");
                 _session.LogOut();
                 Application.Exit();
+                Environment.Exit(0);
             });
             var btnLock = CreateRightMenuButton("🔒", Color.DeepSkyBlue, "Lock Screen (Heraclitus)", (s, e) =>
             {

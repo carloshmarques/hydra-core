@@ -30,16 +30,32 @@ ignore.*
 *.pem
 *.key
 
-# Dados Vivos Pessoais & Sessões (NUNCA vão para o Git; apenas _data/ vai como molde)
+# Dados Vivos Pessoais, Instâncias & Cofre Privado (NUNCA vão para o Git)
 data/
+Data/
+_docs/
+_data/
+_posts/
 _drafts/
+_site/
+.markdowndb/
+.github
+assets
+scripts
+Sessionmanager
+
+# Media Pesada Local (MP3 / Imagens de Moods)
+assets/moods/
 
 # Temporários SQLite & DB Browser
 *.sqbpro
 *-journal
 *-wal
 *-shm
+*.bak*
 data/*.sqlite
 data/*.db
+Data/*.sqlite
+Data/*.db
 
 ###< carloshmarques/hydra-core ###

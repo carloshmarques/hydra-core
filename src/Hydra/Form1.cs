@@ -120,8 +120,8 @@ namespace Hydra
                         progressBar1.Value = 100;
                         timer1.Stop();
                         progressBar1.Visible = false;
-                        pictureBox2.Visible = true;
-                        pictureBox2.BringToFront();
+                        pictureBox2.Visible = false;
+                        pictureBox2.SendToBack();
 
                         MountTerminalInPanel11();
                         break;

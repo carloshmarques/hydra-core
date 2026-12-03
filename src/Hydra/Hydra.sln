@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hydra", "Hydra.csproj", "{8
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hydra.Kernel", "..\Hydra.Kernel\Hydra.Kernel.csproj", "{16396DD7-2B67-4DFD-812D-3571E7E48CF9}"
 EndProject
+Project("{888888A0-9F3D-457C-B088-3A5042F75D52}") = "session", "..\session\session.pyproj", "{7D52D1FA-D721-407F-9114-DCF20FE99AEA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,8 @@ Global
 		{16396DD7-2B67-4DFD-812D-3571E7E48CF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{16396DD7-2B67-4DFD-812D-3571E7E48CF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{16396DD7-2B67-4DFD-812D-3571E7E48CF9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7D52D1FA-D721-407F-9114-DCF20FE99AEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7D52D1FA-D721-407F-9114-DCF20FE99AEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

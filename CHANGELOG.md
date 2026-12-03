@@ -1,47 +1,36 @@
 <!-- markdownlint-disable MD024-->
-# **Change Log** 📜📝
+# Changelog
 
-All notable changes to the "**hydra-core**" project will be documented in this file.
+All notable changes to the **hydra-core** project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [**Unreleased**]
+## [Unreleased]
 
 ### Added
 
-* Flat root directory structure (`data/`, `src/`, `templates/`, `assets/`) and private workspace folders (`_data/`, `_docs/`, `_drafts/`).
-* Standard `.gitattributes` file for cross-platform line-ending normalization.
+* **Cartório (`codex.py`) & Kernel Database (`kernel.sqlite`):** Registry table `codex` with 19 official system/domain codes, entry prefixes, and regex validation patterns linked via foreign key to the `application` table (`HYDR`).
+* **System Discovery Engine (`system_discovery.py`):** Automated host environment probing (`pt-PT`, storage drives, Git branch/remote) rendering clean `application.json`, `host.json`, and `defaults.cfg` drivers from `_app/_data/templates/application/`.
+* **Directory Tree & PathResolver (`index_manager.py`, `path_resolver.py`):** Master `[index]` catalog mapping 14 `APP` and `USER` paths (including `TMP-001` for *HydraState Crash Recovery* and `BKP-0001` for shadow backups in `D:\HydraBackups`) with Linux-style directory verification and dynamic `./` path resolution.
+* **Session Narrative & Logging (`typewriter.py`, `session.py`):** Character-by-character console narration (TTS-ready) with `DD/MM/YYYY-AM/PM` headers and isolated per-session log folders (`data/logs/YYYYMMDD_HHMMSS/session_logs.txt`).
+* **Organized Template & Docs Tree:** Separated `_app/_data/templates/application/`, `_app/_data/templates/user/profiles/` (`profile.json.tpl`), `_app/_data/templates/user/docs/` (`ROADMAP_PLAN.xlsx`), and `_app/_docs/planning.md`.
+* **Chained Authentication Audio & Mood Curation (`Form1.cs`, `OsirisMoodCycler.cs`, `IntegrityService.cs`):** Sequential WPF `MediaPlayer` playback, self-healing audio assets, and dynamic mood media curation.
 
 ### Changed
 
-* Rewritten `.gitignore` entirely in English and configured it to ignore local workspace folders (`_data/`, `_docs/`, `_drafts/`) and `.sqlite` databases.
-* Standardized `assets/img/` SVG filenames to English (`kebab-case`).
+* **Standardized English Codebase & `.gitignore`:** Enforced 100% English technical schemas and identifiers across Python modules, templates, and `.gitignore` (ignoring local `_data/`, `_docs/`, `data/`, and `.sqlite` runtime files).
+* **Repository Root & Terminal Dock (`HostDriverService.cs`, `Desktop.cs`):** Exposed `RepoRoot` property and simplified the Git Bash welcome prompt.
 
 ### Removed
 
-* Deep nested `system/data/` directory structure and early SQLite database prototypes from version control.
+* Legacy mixed-language driver JSONs, early SQLite prototypes, and obsolete Jekyll/launcher scripts from `data/drivers/` and `scripts/`.
 
 ---
 
-## [**0.0.1**] - 2026-11-21
+## - 2026-11-21
 
 ### Added
 
-* The basic project structure from **[josee9988/project-template](https://github.com/Josee9988/project-template)**.
-
-
-## - 2026-11-29
-### Added
-- **Áudio Encadeado de Autenticação (`Form1.cs`):** Reprodução sequencial nativa via WPF `MediaPlayer` (thread STA) tocando `we_are_connected.mp3` (Voivod, 8s) seguido de `cylon_command.mp3` (*"By your command"*, 3s) após validação dos 9 Chevrons.
-- **Auto-reparação de Recursos Sonoros (`IntegrityService.cs`):** Verificação e sincronização automática dos ficheiros MP3 essenciais entre `assets/moods/` e `OneDrive\Videos\Moods\`.
-- **Curadoria Dinâmica de Humores (`OsirisMoodCycler.cs` & `MediaCuratorDriver.cs`):** Leitura direta de `data/moods.json` com suporte a pastas visuais, GIFs de destaque e faixas sugeridas por ciclo.
-- **Galeria & Mockups (`_docs/`):** Pasta `_docs/screenshots/` criada e diagramas vetoriais (`side-layout-mockup.svg`, `diagram.svg`) organizados e referenciados no `README.md`.
-
-### Changed
-- **Exposição de Raiz do Repositório (`HostDriverService.cs`):** Propriedade `RepoRoot` disponibilizada para acesso direto aos diretórios `_data/`, `data/` e `assets/`.
-- **Terminal Dock (`Desktop.cs`):** Simplificação do banner de boas-vindas (`WriteGitBashWelcome`) eliminando o prompt duplicado.
-
-### Removed
-- **Higiene do Repositório:** Remoção de ficheiros legados de Jekyll da pasta `scripts/` (`atualizar_dashboard.*`, `dashboard.*`, `new`, `newpost`, `serve*`, `update_chart.js*`), temporários `.sqbpro` e exclusão da pasta privada `data/` do rastreamento Git.
+* Initial project structure from **[josee9988/project-template](https://github.com/Josee9988/project-template)**.

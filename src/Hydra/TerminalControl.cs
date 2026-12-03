@@ -63,7 +63,8 @@ namespace Hydra
             _commands = commands ?? new TerminalCommandService(_session, new EmphaticPauseService());
 
             var driver = new HostDriverService();
-            _sqlitePath = Path.Combine(driver.ActiveDataDir, "sistema.sqlite");
+            _sqlitePath = driver.SqlitePath;
+
 
             this.BackColor = Color.Black;
             this.ForeColor = Color.White;
@@ -216,6 +217,7 @@ namespace Hydra
 
         private void TransitionToUsernamePrompt()
         {
+            AppendLine("Type -h or help to see available commands (poweroff, restart).");
             _state = TerminalState.AwaitingUsername;
             _currentInput = string.Empty;
             _cursorVisible = true;
@@ -228,6 +230,7 @@ namespace Hydra
 
             RenderBuffer();
         }
+
 
         private void Rtb_KeyDown(object sender, KeyEventArgs e)
         {
@@ -288,11 +291,39 @@ namespace Hydra
                     return;
                 }
 
+                string cmdLower = submitted.ToLowerInvariant();
+                if (cmdLower == "-h" || cmdLower == "help")
+                {
+                    AppendLine("Available pre-login commands:");
+                    AppendLine("  poweroff  - Shut down HydraOS session safely");
+                    AppendLine("  restart   - Restart HydraOS Kernel Shell");
+                    AppendLine("  <user>    - Enter username to authenticate");
+                    RenderBuffer();
+                    return;
+                }
+                if (cmdLower == "poweroff")
+                {
+                    AppendLine("[SYS] Initiating HydraOS poweroff...");
+                    _events.Record("SYS_POWEROFF", "System poweroff requested at login prompt");
+                    RenderBuffer();
+                    PowerOffRequested?.Invoke();
+                    return;
+                }
+                if (cmdLower == "restart" || cmdLower == "reboot")
+                {
+                    AppendLine("[SYS] Rebooting HydraOS Kernel Shell...");
+                    _events.Record("SYS_REBOOT", "System reboot requested at login prompt");
+                    RenderBuffer();
+                    RebootRequested?.Invoke();
+                    return;
+                }
+
                 _pendingUsername = submitted;
                 _state = TerminalState.AwaitingPassword;
                 _voice.SpeakAsync(_isFirstTimeSetup ? "Set your encryption key." : "Enter access key.");
                 RenderBuffer();
             }
+
             else if (_state == TerminalState.AwaitingPassword)
             {
                 string masked = new string('*', submitted.Length);

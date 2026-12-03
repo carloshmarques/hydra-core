@@ -13,8 +13,8 @@ namespace Hydra.Kernel
         private const int SaltSize = 16;
         private const int IvSize = 16;
         private const int HmacSize = 32;
-        private const int KeySize = 32; // 256-bit AES
-        private const int Iterations = 480000; // OWASP recommendation
+        private const int KeySize = 32;
+        private const int Iterations = 480000;
 
         public string VaultDirectory { get; }
         public string VaultFilePath => Path.Combine(VaultDirectory, "auth.vault");
@@ -130,6 +130,23 @@ namespace Hydra.Kernel
             }
         }
 
+        private void EnsureUsersTable(SQLiteConnection conn)
+        {
+            string createSql = @"
+                CREATE TABLE IF NOT EXISTS utilizadores (
+                    utilizador_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username      TEXT NOT NULL UNIQUE,
+                    nome_exibicao TEXT NOT NULL,
+                    perfil        TEXT NOT NULL DEFAULT 'su',
+                    ativo         INTEGER NOT NULL DEFAULT 1,
+                    ultimo_login  TEXT
+                );";
+            using (var cmd = new SQLiteCommand(createSql, conn))
+            {
+                cmd.ExecuteNonQuery();
+            }
+        }
+
         public void InitializeFirstSuperUser(string username, string password, string sqlitePath)
         {
             string cleanUser = username.Trim();
@@ -149,6 +166,7 @@ namespace Hydra.Kernel
                 using (var conn = new SQLiteConnection(connString))
                 {
                     conn.Open();
+                    EnsureUsersTable(conn);
                     string sql = @"
                         INSERT OR REPLACE INTO utilizadores (utilizador_id, username, nome_exibicao, perfil, ativo, ultimo_login)
                         VALUES (1, @usr, @disp, 'su', 1, @dt);";
@@ -183,7 +201,13 @@ namespace Hydra.Kernel
                     using (var conn = new SQLiteConnection(connString))
                     {
                         conn.Open();
-                        string sql = "UPDATE utilizadores SET ultimo_login = @dt WHERE LOWER(username) = LOWER(@usr) AND ativo = 1;";
+                        EnsureUsersTable(conn);
+                        string sql = @"
+                            INSERT INTO utilizadores (username, nome_exibicao, perfil, ativo, ultimo_login)
+                            VALUES (@usr, @usr, 'su', 1, @dt)
+                            ON CONFLICT(username) DO UPDATE SET
+                                ultimo_login = excluded.ultimo_login,
+                                ativo = 1;";
                         using (var cmd = new SQLiteCommand(sql, conn))
                         {
                             cmd.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));

@@ -1,0 +1,57 @@
+# -*- coding: utf-8 -*-
+import subprocess
+import time
+from pathlib import Path
+from codex import init_codex
+from database import init_application
+from system_discovery import run_discovery
+from index_manager import init_index, verify_directory_tree, sync_office_docs
+from path_resolver import PathResolver
+from session import Session
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+DB_PATH = BASE_DIR / "_app" / "_data" / "vault" / "kernel.sqlite"
+
+
+def main() -> None:
+    init_codex(DB_PATH)
+
+    sess = Session(BASE_DIR, DB_PATH)
+    sess.start()
+
+    is_git = (BASE_DIR / ".git").exists()
+    app = init_application(DB_PATH, BASE_DIR, is_git)
+    sess.report("APP", f"Loading {app['app_name']} ({app['codename']}) v{app['version']}...", "Application identity verified.")
+
+    info = run_discovery(BASE_DIR, DB_PATH, app)
+    sess.report("HST", f"Probing host '{info['hostname']}' ({info['culture']})...", "Host configuration and defaults.cfg ready.")
+
+    user_docs = Path(info["active_docs_dir"].replace("\\\\", "\\"))
+    total_idx = init_index(BASE_DIR, DB_PATH, user_docs)
+    sess.report("DIR", "Indexing APP and USER directory trees...", f"{total_idx} entries registered in kernel.sqlite.")
+
+    verify_directory_tree(DB_PATH, sess)
+
+    resolver = PathResolver(BASE_DIR, DB_PATH)
+    drv_rel = resolver.resolve("DRV-001", relative=True)
+    educ_abs = resolver.resolve("EDUC-0001")
+    sess.report("DIR", f"Resolving paths via PathResolver ('./' = {resolver.root().name})...", f"DRV-001 -> {drv_rel} | EDUC-0001 -> {educ_abs}")
+
+    sync_office_docs(DB_PATH, sess)
+
+    hydra_exe = BASE_DIR / "src" / "Hydra" / "bin" / "Debug" / "Hydra.exe"
+    sess.report("SYS", "Kernel ready. Moving session to System Tray & launching HydraOS Shell...", "First In complete.")
+    sess.send_to_tray()
+
+    if hydra_exe.exists():
+        ui_proc = subprocess.Popen([str(hydra_exe)], cwd=hydra_exe.parent)
+        ui_proc.wait()
+    else:
+        time.sleep(5)
+
+        sess.end()
+
+
+
+if __name__ == "__main__":
+    main()
