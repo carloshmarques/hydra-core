@@ -16,6 +16,7 @@ namespace Hydra
             BootNarrative,
             AwaitingUsername,
             AwaitingPassword,
+            DialingStargate,
             InteractiveShell
         }
 
@@ -25,14 +26,17 @@ namespace Hydra
 
         private readonly RichTextBox _rtb;
         private readonly Timer _narrativeTimer;
+        private readonly Timer _stargateTimer;
         private readonly Timer _cursorTimer;
         private readonly Queue<string> _narrativeQueue = new Queue<string>();
+        private readonly Queue<ChevronLockStep> _stargateQueue = new Queue<ChevronLockStep>();
         private readonly List<string> _lineBuffer = new List<string>();
         private readonly HydraVoiceService _voice;
         private readonly SessionManager _session;
         private readonly TerminalCommandService _commands;
         private readonly EventHorizonService _events;
         private readonly CryptoVaultService _vault = new CryptoVaultService();
+        private readonly StargateChevronAuth _stargate = new StargateChevronAuth();
         private readonly string _sqlitePath;
         private readonly bool _isFastBoot;
 
@@ -42,6 +46,7 @@ namespace Hydra
         private TerminalState _state = TerminalState.BootNarrative;
         private string _currentInput = string.Empty;
         private string _pendingUsername = string.Empty;
+        private string _authenticatedUserToLaunch = string.Empty;
         private bool _isFirstTimeSetup = false;
         private bool _cursorVisible = true;
 
@@ -91,10 +96,13 @@ namespace Hydra
             _narrativeTimer = new Timer { Interval = 140 };
             _narrativeTimer.Tick += NarrativeTimer_Tick;
 
+            _stargateTimer = new Timer { Interval = _isFastBoot ? 65 : 260 };
+            _stargateTimer.Tick += StargateTimer_Tick;
+
             _cursorTimer = new Timer { Interval = 530 };
             _cursorTimer.Tick += (s, e) =>
             {
-                if (_state != TerminalState.BootNarrative)
+                if (_state != TerminalState.BootNarrative && _state != TerminalState.DialingStargate)
                 {
                     _cursorVisible = !_cursorVisible;
                     RenderBuffer();
@@ -134,12 +142,13 @@ namespace Hydra
         {
             _lineBuffer.Clear();
             _narrativeQueue.Clear();
+            _stargateQueue.Clear();
             _activeDecodeFrames = null;
             _activeDecodeIndex = 0;
             _currentInput = string.Empty;
             _state = TerminalState.BootNarrative;
 
-            _narrativeQueue.Enqueue("HYDRA OS Kernel Shell v0.0.2 [tty1]");
+            _narrativeQueue.Enqueue("HYDRA OS Kernel Shell v0.1.0 [tty1]");
             _narrativeQueue.Enqueue("--------------------------------------------------");
 
             if (bootLogs != null)
@@ -152,7 +161,7 @@ namespace Hydra
             _narrativeQueue.Enqueue("[OK] Core services initialized.");
             _narrativeQueue.Enqueue(_isFirstTimeSetup
                 ? "[READY] First-time cryptographic vault setup required."
-                : "[READY] Authentication required to mount Desktop.");
+                : "[READY] Stargate authentication required to mount Desktop.");
 
             _cursorTimer.Start();
 
@@ -245,14 +254,46 @@ namespace Hydra
             RenderBuffer();
         }
 
+        private void BeginStargateSequence(string username, string password)
+        {
+            _stargateQueue.Clear();
+            var dialResult = _stargate.EngageDialSequence(username, password);
+            foreach (var step in dialResult.Sequence)
+                _stargateQueue.Enqueue(step);
+
+            _authenticatedUserToLaunch = username;
+            _state = TerminalState.DialingStargate;
+            AppendLine($"[SYS] Engaging Stargate dial sequence ({dialResult.OriginCoordinate})...");
+            _stargateTimer.Interval = _isFastBoot ? 65 : 260;
+            _stargateTimer.Start();
+        }
+
+        private void StargateTimer_Tick(object sender, EventArgs e)
+        {
+            if (_stargateQueue.Count > 0)
+            {
+                var step = _stargateQueue.Dequeue();
+                string prefix = step.Index == 10 ? "[READY]" : "[CHEVRON]";
+                AppendLine($"{prefix} {step.CodeName} -> {step.Telemetry}");
+                if (!_isFastBoot && (step.Index == 7 || step.Index == 10))
+                    _voice.SpeakAsync(step.VoiceCue, interruptCurrent: true);
+                return;
+            }
+            _stargateTimer.Stop();
+            AppendLine($"[OK] Access granted. Welcome back, {_authenticatedUserToLaunch} [su].");
+            AppendLine("[OK] Mounting Desktop environment...");
+            _voice.SpeakAsync($"Event horizon established. Welcome back, {_authenticatedUserToLaunch}.", interruptCurrent: true);
+            _state = TerminalState.InteractiveShell;
+            RenderBuffer();
+            LoginSucceeded?.Invoke(_authenticatedUserToLaunch);
+        }
         private void Rtb_KeyDown(object sender, KeyEventArgs e)
         {
-            if (_state == TerminalState.BootNarrative)
+            if (_state == TerminalState.BootNarrative || _state == TerminalState.DialingStargate)
             {
                 e.Handled = true;
                 return;
             }
-
             if (e.KeyCode == Keys.Back)
             {
                 if (_currentInput.Length > 0)
@@ -270,15 +311,13 @@ namespace Hydra
                 HandleEnterKey();
             }
         }
-
         private void Rtb_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (_state == TerminalState.BootNarrative)
+            if (_state == TerminalState.BootNarrative || _state == TerminalState.DialingStargate)
             {
                 e.Handled = true;
                 return;
             }
-
             if (!char.IsControl(e.KeyChar))
             {
                 _currentInput += e.KeyChar;
@@ -328,6 +367,10 @@ namespace Hydra
                 }
                 _pendingUsername = submitted;
                 _state = TerminalState.AwaitingPassword;
+                if (_isFirstTimeSetup)
+                {
+                    AppendLine("[!] Enter master password (min 8 chars) or type 'genpass' for a random key.");
+                }
                 if (!_isFastBoot)
                     _voice.SpeakAsync(_isFirstTimeSetup ? "Set your encryption key." : "Enter access key.");
                 RenderBuffer();
@@ -345,24 +388,28 @@ namespace Hydra
                 }
                 if (_isFirstTimeSetup)
                 {
-                    if (submitted.Length < 8)
+                    string finalPassword = submitted;
+                    if (submitted.Equals("genpass", StringComparison.OrdinalIgnoreCase) ||
+                    submitted.Equals("random", StringComparison.OrdinalIgnoreCase))
                     {
-                        AppendLine("[!] Security policy: password must be at least 8 characters long.");
+                        finalPassword = CryptoVaultService.GenerateStrongPassword(16);
+                        AppendLine($"[OK] Generated random 16-char master key: {finalPassword}");
+                        AppendLine("[!] Save this key securely! Key custody is solely the user's responsibility.");
+                    }
+                    else if (finalPassword.Length < 8)
+                    {
+                        AppendLine("[!] Security policy: password must be at least 8 characters long (or type 'genpass').");
                         AppendLine("    Note: Key custody is solely the user's responsibility.");
                         if (!_isFastBoot)
                             _voice.SpeakAsync("Password must be at least eight characters.");
                         RenderBuffer();
                         return;
                     }
-                    _vault.InitializeFirstSuperUser(_pendingUsername, submitted, _sqlitePath);
+                    _vault.InitializeFirstSuperUser(_pendingUsername, finalPassword, _sqlitePath);
                     _session.StartSession(_pendingUsername, "su");
                     _events.Record("SYS_VAULT_INIT", $"Master vault created for {_pendingUsername}");
                     AppendLine($"[OK] Vault encrypted. Superuser '{_pendingUsername}' registered.");
-                    AppendLine("[OK] Mounting Desktop environment...");
-                    _voice.SpeakAsync($"Master vault created. Access granted, {_pendingUsername}.");
-                    _state = TerminalState.InteractiveShell;
-                    RenderBuffer();
-                    LoginSucceeded?.Invoke(_pendingUsername);
+                    BeginStargateSequence(_pendingUsername, finalPassword);
                 }
                 else
                 {
@@ -370,18 +417,13 @@ namespace Hydra
                     {
                         _session.StartSession(_pendingUsername, "su");
                         _events.Record("SYS_LOGIN_OK", $"User {_pendingUsername} [su] authenticated");
-                        AppendLine($"[OK] Access granted. Welcome back, {_pendingUsername} [su].");
-                        AppendLine("[OK] Mounting Desktop environment...");
-                        _voice.SpeakAsync($"User authenticated. Welcome back, {_pendingUsername}.", interruptCurrent: true);
-                        _state = TerminalState.InteractiveShell;
-                        RenderBuffer();
-                        LoginSucceeded?.Invoke(_pendingUsername);
+                        BeginStargateSequence(_pendingUsername, submitted);
                     }
                     else
                     {
                         _session.LogEvent("AUTH_FAILED", $"Invalid credentials for '{_pendingUsername}'");
                         _events.Record("SYS_LOGIN_FAIL", $"Failed login attempt for {_pendingUsername}");
-                        AppendLine("[DENIED] Invalid username or password.");
+                        AppendLine("[DENIED] Chevron lock failed: invalid username or password.");
                         if (!_isFastBoot)
                             _voice.SpeakAsync("Access denied.");
                         _state = TerminalState.AwaitingUsername;
@@ -444,36 +486,29 @@ namespace Hydra
         {
             if (_rtb == null || _rtb.IsDisposed) return;
             var (maxLines, _) = GetTerminalCapacity(_rtb.Font, _rtb.ClientSize);
-
             var visible = _lineBuffer.Skip(Math.Max(0, _lineBuffer.Count - (maxLines - 1))).ToList();
-            bool showInputLine = (_state != TerminalState.BootNarrative);
-
+            bool showInputLine = (_state != TerminalState.BootNarrative && _state != TerminalState.DialingStargate);
             BeginUpdate();
             _rtb.Clear();
-
             for (int i = 0; i < visible.Count; i++)
             {
                 AppendColoredTerminalLine(visible[i]);
                 if (i < visible.Count - 1 || showInputLine)
                     _rtb.AppendText(Environment.NewLine);
             }
-
             if (showInputLine)
             {
                 string prompt = GetPromptPrefix();
                 string inputDisplay = _state == TerminalState.AwaitingPassword
-                    ? new string('*', _currentInput.Length)
-                    : _currentInput;
+                ? new string('*', _currentInput.Length)
+                : _currentInput;
                 string cursor = _cursorVisible ? "_" : " ";
-
                 AppendColoredSegment(prompt, Color.FromArgb(95, 195, 225), FontStyle.Bold);
                 AppendColoredSegment(inputDisplay, Color.White, FontStyle.Regular);
                 AppendColoredSegment(cursor, Color.MediumSpringGreen, FontStyle.Bold);
             }
-
             EndUpdate();
         }
-
         private void AppendColoredTerminalLine(string line)
         {
             if (line.StartsWith("[OK]"))
@@ -485,6 +520,11 @@ namespace Hydra
             {
                 AppendColoredSegment("[READY]", Color.FromArgb(95, 195, 225), FontStyle.Bold);
                 AppendColoredSegment(line.Substring(7), Color.FromArgb(215, 225, 235), FontStyle.Regular);
+            }
+            else if (line.StartsWith("[CHEVRON]"))
+            {
+                AppendColoredSegment("[CHEVRON]", Color.Gold, FontStyle.Bold);
+                AppendColoredSegment(line.Substring(9), Color.FromArgb(200, 230, 255), FontStyle.Regular);
             }
             else if (line.StartsWith("[SYS]"))
             {
@@ -510,7 +550,6 @@ namespace Hydra
                 AppendColoredSegment(line, Color.FromArgb(215, 225, 235), FontStyle.Regular);
             }
         }
-
         private void AppendColoredSegment(string text, Color color, FontStyle style)
         {
             _rtb.SelectionStart = _rtb.TextLength;
@@ -519,6 +558,5 @@ namespace Hydra
             _rtb.SelectionFont = new Font(_rtb.Font, style);
             _rtb.AppendText(text);
         }
-
     }
 }

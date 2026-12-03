@@ -10,10 +10,10 @@ namespace Hydra.Kernel
 {
     public sealed class ChevronLockStep
     {
-        public int Index { get; set; }           // 1 a 9 (Chevrons) + 10 (Ponto de Origem)
-        public string CodeName { get; set; }     // Ex: "CHEVRON-01 // SIRIUS-C"
-        public string Telemetry { get; set; }    // Coordenada / Hash parcial
-        public string VoiceCue { get; set; }     // Frase estilo Stargate
+        public int Index { get; set; }
+        public string CodeName { get; set; }
+        public string Telemetry { get; set; }
+        public string VoiceCue { get; set; }
     }
 
     public sealed class StargateAuthResult
@@ -26,10 +26,8 @@ namespace Hydra.Kernel
 
     public sealed class StargateChevronAuth
     {
-        // Constante universal: Velocidade da luz no vácuo (m/s)
         private const long SpeedOfLightMs = 299792458L;
 
-        // Estrelas âncora com distâncias reais em anos-luz (Sirius, Vega, Betelgeuse)
         private static readonly (string Star, double LightYears)[] AnchorStars =
         {
             ("SIRIUS-A", 8.60),
@@ -44,7 +42,6 @@ namespace Hydra.Kernel
             string localIp = ResolveLocalIp();
             string machine = Environment.MachineName.ToUpperInvariant();
 
-            // Triangulação criptográfica: Constante c + Distância Estelar + IP + Host + Passphrase
             string masterSeed = $"{SpeedOfLightMs}|{AnchorStars[0].LightYears}:{AnchorStars[1].LightYears}:{AnchorStars[2].LightYears}|{localIp}|{machine}|{cleanUser}|{cleanPass}";
             string fullHash = ComputeSha256(masterSeed);
 
@@ -55,7 +52,6 @@ namespace Hydra.Kernel
                 OriginCoordinate = $"TERRA-PT // {localIp} // {machine}"
             };
 
-            // Chevrons 1 a 3: Constelação / Distância Estelar * Velocidade da Luz
             for (int i = 0; i < 3; i++)
             {
                 var star = AnchorStars[i];
@@ -71,7 +67,6 @@ namespace Hydra.Kernel
                 });
             }
 
-            // Chevrons 4 a 6: Triangulação de Host & IP Local
             string[] hostVectors = { $"IP:{localIp}", $"NODE:{machine}", $"CULTURE:PT-PT" };
             for (int i = 0; i < 3; i++)
             {
@@ -86,7 +81,6 @@ namespace Hydra.Kernel
                 });
             }
 
-            // Chevrons 7 a 9: Assinatura Soberana do Utilizador (USR-001)
             string[] userVectors = { $"USR:{cleanUser.ToUpperInvariant()}", "ROLE:SUPERUSER", "VAULT:SHA256" };
             for (int i = 0; i < 3; i++)
             {
@@ -101,7 +95,6 @@ namespace Hydra.Kernel
                 });
             }
 
-            // Ponto de Origem (10.º Símbolo — Abertura do Horizonte de Eventos)
             result.Sequence.Add(new ChevronLockStep
             {
                 Index = 10,
