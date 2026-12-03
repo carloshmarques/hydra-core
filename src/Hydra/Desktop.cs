@@ -1556,12 +1556,36 @@ namespace Hydra
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Regular),
                 Padding = new Padding(6, 3, 6, 3)
             };
+
             var mnuHydra = new ToolStripMenuItem("Hydra");
+            mnuHydra.DropDownItems.Add("Open Profile Database (USR-0001)", null, (s, e) =>
+            {
+                string profileDb = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "HydraOS", "Docs", "USR", "USR-0001_PROFILE_DOSSIER.accdb");
+
+                if (File.Exists(profileDb))
+                {
+                    Process.Start(new ProcessStartInfo(profileDb) { UseShellExecute = true });
+                    _events.Record("OPEN_DB", "Opened USR-0001_PROFILE_DOSSIER.accdb from MenuStrip");
+                }
+                else
+                {
+                    MessageBox.Show($"Profile database not found at:\n{profileDb}", "HYDRA Profile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            });
+            mnuHydra.DropDownItems.Add(new ToolStripSeparator());
             mnuHydra.DropDownItems.Add("Lock Screen (Heraclitus)", null, (s, e) => MessageBox.Show("Lock Screen placeholder"));
             mnuHydra.DropDownItems.Add("Log Out", null, (s, e) => { _session.LogOut(); this.Close(); });
             mnuHydra.DropDownItems.Add(new ToolStripSeparator());
             mnuHydra.DropDownItems.Add("Reboot System", null, (s, e) => { _session.RequestRestart(); Application.Restart(); });
-            mnuHydra.DropDownItems.Add("Power Off", null, (s, e) => { _session.LogOut(); Application.Exit(); });
+            mnuHydra.DropDownItems.Add("Power Off", null, (s, e) =>
+            {
+                _session.LogOut();
+                Application.Exit();
+                Environment.Exit(0);
+            });
+
             var mnuView = new ToolStripMenuItem("View");
             mnuView.DropDownItems.Add("Toggle Aureola Telemetry", null, (s, e) => _pnlAureola.Visible = !_pnlAureola.Visible);
             mnuView.DropDownItems.Add("Toggle Git Bash Terminal", null, (s, e) => _pnlTerminalDock.Visible = !_pnlTerminalDock.Visible);
@@ -1572,6 +1596,7 @@ namespace Hydra
             mnuView.DropDownItems.Add("Theme: Git Bash (MINGW64)", null, (s, e) => SwitchThemeManual("GITBASH"));
             mnuView.DropDownItems.Add("Theme: Solar Daylight (Light)", null, (s, e) => SwitchThemeManual("LIGHT"));
             mnuView.DropDownItems.Add("Theme: Power Saver (Low Overhead)", null, (s, e) => SwitchThemeManual("POWERSAVER"));
+
             var mnuTools = new ToolStripMenuItem("Tools");
             mnuTools.DropDownItems.Add("Verify Integrity (_data -> data)", null, (s, e) =>
             {
@@ -1583,17 +1608,19 @@ namespace Hydra
                 _session.ConsolidateRamToRom();
                 MessageBox.Show("Session consolidated to ROM.", "HYDRA Session", MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
+
             var mnuHelp = new ToolStripMenuItem("Help");
             mnuHelp.DropDownItems.Add("About HYDRA PROJECTS", null, (s, e) =>
             {
                 MessageBox.Show(
-                "HYDRA PROJECTS // Powered by HYDRA CORE SYSTEMS (v0.0.1)\nLocal-First Sovereign Environment (Single-User + Guest)\nKernel: Hydra.Kernel (.NET Framework 4.8)",
+                "HYDRA PROJECTS // Powered by HYDRA CORE SYSTEMS (v0.1.0)\nLocal-First Sovereign Environment (Single-User + Guest)\nKernel: Hydra.Kernel (.NET Framework 4.8)",
                 "About HYDRA PROJECTS",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
             });
+
             _topMenu.Items.AddRange(new ToolStripItem[] { mnuHydra, mnuView, mnuTools, mnuHelp });
-            // Ícones XFCE originais no canto superior direito
+
             var btnPowerOff = CreateRightMenuButton("⏻", Color.IndianRed, "Power Off HYDRA OS", (s, e) =>
             {
                 _events.Record("SYS_POWEROFF", "PowerOff clicked from Desktop top bar");
@@ -1610,6 +1637,7 @@ namespace Hydra
             {
                 this.WindowState = FormWindowState.Minimized;
             });
+
             var monthCal = new MonthCalendar
             {
                 MaxSelectionCount = 1,
@@ -1628,8 +1656,6 @@ namespace Hydra
                 _calendarPopup.Close();
                 DayTicketHelper.OpenDayTicketModal(this, pickedDate, monthCal, _events, _activeDomain, NavigateToDomain);
             };
-
-
 
             _lblXfceClock = new ToolStripLabel
             {
@@ -1651,11 +1677,13 @@ namespace Hydra
                     _calendarPopup.Show(_topMenu, new Point(bounds.Right - _calendarPopup.Width, _topMenu.Height));
                 }
             };
+
             _topMenu.Items.Add(btnPowerOff);
             _topMenu.Items.Add(btnLock);
             _topMenu.Items.Add(btnMinimize);
             _topMenu.Items.Add(_lblXfceClock);
         }
+
         private ToolStripButton CreateRightMenuButton(string text, Color foreColor, string tooltip, EventHandler onClick)
         {
             var btn = new ToolStripButton(text)

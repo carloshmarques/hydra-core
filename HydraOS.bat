@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-python src\session\main.py
+python "src\session\main.py" %*

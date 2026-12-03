@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import atexit
 from datetime import datetime
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -88,6 +89,10 @@ def typewriter(
     log_file.parent.mkdir(parents=True, exist_ok=True)
     with log_file.open("a", encoding="utf-8") as f:
         f.write(full_line + "\n")
+
+    if os.environ.get("HYDRA_FAST") == "1":
+        print(text, flush=True)
+        return
 
     speech_thread = _speak_line_thread(_clean_for_speech(text)) if voice else None
 

@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
+import os
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from codex import init_codex
@@ -12,9 +15,16 @@ from session import Session
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DB_PATH = BASE_DIR / "_app" / "_data" / "vault" / "kernel.sqlite"
+TEMPLATE_DB = BASE_DIR / "_app" / "_data" / "templates" / "vault" / "kernel.sqlite"
+
+
 
 
 def main() -> None:
+    if not DB_PATH.exists() and TEMPLATE_DB.exists():
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(TEMPLATE_DB, DB_PATH)
+
     init_codex(DB_PATH)
     sess = Session(BASE_DIR, DB_PATH)
     sess.start()

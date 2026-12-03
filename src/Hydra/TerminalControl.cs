@@ -34,6 +34,7 @@ namespace Hydra
         private readonly EventHorizonService _events;
         private readonly CryptoVaultService _vault = new CryptoVaultService();
         private readonly string _sqlitePath;
+        private readonly bool _isFastBoot;
 
         private List<string> _activeDecodeFrames = null;
         private int _activeDecodeIndex = 0;
@@ -61,10 +62,10 @@ namespace Hydra
             _session = session ?? new SessionManager();
             _events = events ?? new EventHorizonService();
             _commands = commands ?? new TerminalCommandService(_session, new EmphaticPauseService());
+            _isFastBoot = Environment.GetCommandLineArgs().Any(a => a.Equals("--fast", StringComparison.OrdinalIgnoreCase));
 
             var driver = new HostDriverService();
             _sqlitePath = driver.SqlitePath;
-
 
             this.BackColor = Color.Black;
             this.ForeColor = Color.White;
@@ -153,9 +154,19 @@ namespace Hydra
                 ? "[READY] First-time cryptographic vault setup required."
                 : "[READY] Authentication required to mount Desktop.");
 
+            _cursorTimer.Start();
+
+            if (_isFastBoot)
+            {
+                while (_narrativeQueue.Count > 0)
+                    AppendLine(_narrativeQueue.Dequeue());
+                TransitionToUsernamePrompt();
+                _rtb.Focus();
+                return;
+            }
+
             _narrativeTimer.Interval = 120;
             _narrativeTimer.Start();
-            _cursorTimer.Start();
             _rtb.Focus();
         }
 
@@ -223,14 +234,16 @@ namespace Hydra
             _cursorVisible = true;
             _session.BeginAuthentication();
 
-            if (_isFirstTimeSetup)
-                _voice.SpeakAsync("Welcome to Hydra Core. Please create your master username.");
-            else
-                _voice.SpeakAsync("Hydra core online. Please identify yourself.");
+            if (!_isFastBoot)
+            {
+                if (_isFirstTimeSetup)
+                    _voice.SpeakAsync("Welcome to Hydra Core. Please create your master username.");
+                else
+                    _voice.SpeakAsync("Hydra core online. Please identify yourself.");
+            }
 
             RenderBuffer();
         }
-
 
         private void Rtb_KeyDown(object sender, KeyEventArgs e)
         {
@@ -274,30 +287,26 @@ namespace Hydra
                 e.Handled = true;
             }
         }
-
         private void HandleEnterKey()
         {
             string submitted = _currentInput.Trim();
-
             if (_state == TerminalState.AwaitingUsername)
             {
                 AppendLine($"{GetPromptPrefix()}{submitted}");
                 _currentInput = string.Empty;
-
                 if (string.IsNullOrWhiteSpace(submitted))
                 {
                     AppendLine("[!] Username cannot be empty.");
                     RenderBuffer();
                     return;
                 }
-
                 string cmdLower = submitted.ToLowerInvariant();
                 if (cmdLower == "-h" || cmdLower == "help")
                 {
                     AppendLine("Available pre-login commands:");
                     AppendLine("  poweroff  - Shut down HydraOS session safely");
                     AppendLine("  restart   - Restart HydraOS Kernel Shell");
-                    AppendLine("  <user>    - Enter username to authenticate");
+                    AppendLine("      - Enter username to authenticate");
                     RenderBuffer();
                     return;
                 }
@@ -317,13 +326,12 @@ namespace Hydra
                     RebootRequested?.Invoke();
                     return;
                 }
-
                 _pendingUsername = submitted;
                 _state = TerminalState.AwaitingPassword;
-                _voice.SpeakAsync(_isFirstTimeSetup ? "Set your encryption key." : "Enter access key.");
+                if (!_isFastBoot)
+                    _voice.SpeakAsync(_isFirstTimeSetup ? "Set your encryption key." : "Enter access key.");
                 RenderBuffer();
             }
-
             else if (_state == TerminalState.AwaitingPassword)
             {
                 string masked = new string('*', submitted.Length);
@@ -337,6 +345,15 @@ namespace Hydra
                 }
                 if (_isFirstTimeSetup)
                 {
+                    if (submitted.Length < 8)
+                    {
+                        AppendLine("[!] Security policy: password must be at least 8 characters long.");
+                        AppendLine("    Note: Key custody is solely the user's responsibility.");
+                        if (!_isFastBoot)
+                            _voice.SpeakAsync("Password must be at least eight characters.");
+                        RenderBuffer();
+                        return;
+                    }
                     _vault.InitializeFirstSuperUser(_pendingUsername, submitted, _sqlitePath);
                     _session.StartSession(_pendingUsername, "su");
                     _events.Record("SYS_VAULT_INIT", $"Master vault created for {_pendingUsername}");
@@ -365,7 +382,8 @@ namespace Hydra
                         _session.LogEvent("AUTH_FAILED", $"Invalid credentials for '{_pendingUsername}'");
                         _events.Record("SYS_LOGIN_FAIL", $"Failed login attempt for {_pendingUsername}");
                         AppendLine("[DENIED] Invalid username or password.");
-                        _voice.SpeakAsync("Access denied.");
+                        if (!_isFastBoot)
+                            _voice.SpeakAsync("Access denied.");
                         _state = TerminalState.AwaitingUsername;
                         RenderBuffer();
                     }
@@ -407,109 +425,100 @@ namespace Hydra
                             PowerOffRequested?.Invoke();
                             break;
                     }
-                    return;
                 }
-                RenderBuffer();
             }
         }
         private string GetPromptPrefix()
         {
-            switch (_state)
-            {
-                case TerminalState.AwaitingUsername:
-                    return _isFirstTimeSetup ? "create username: " : "username: ";
-                case TerminalState.AwaitingPassword:
-                    return _isFirstTimeSetup ? "create password: " : "password: ";
-                case TerminalState.InteractiveShell:
-                    string user = string.IsNullOrWhiteSpace(_session.ActiveUsername) ? "user" : _session.ActiveUsername;
-                    return $"hydra@{user}:~$ ";
-                default:
-                    return "home@carlo:~$ ";
-            }
+            if (_state == TerminalState.AwaitingUsername) return "username: ";
+            if (_state == TerminalState.AwaitingPassword) return "password: ";
+            string u = string.IsNullOrWhiteSpace(_session.ActiveUsername) ? "carlo" : _session.ActiveUsername;
+            return $"{u}@HydraOS:~$ ";
         }
-        private void AppendLine(string text)
+        private void AppendLine(string line)
         {
-            var (_, maxChars) = GetTerminalCapacity(_rtb.Font, _rtb.ClientSize);
-            if (text.Length > maxChars)
-                text = text.Substring(0, maxChars - 3) + "...";
-            _lineBuffer.Add(text);
+            _lineBuffer.Add(line);
             RenderBuffer();
         }
         private void RenderBuffer()
         {
-            if (_rtb.IsDisposed) return;
+            if (_rtb == null || _rtb.IsDisposed) return;
+            var (maxLines, _) = GetTerminalCapacity(_rtb.Font, _rtb.ClientSize);
+
+            var visible = _lineBuffer.Skip(Math.Max(0, _lineBuffer.Count - (maxLines - 1))).ToList();
+            bool showInputLine = (_state != TerminalState.BootNarrative);
+
             BeginUpdate();
-            try
+            _rtb.Clear();
+
+            for (int i = 0; i < visible.Count; i++)
             {
-                var (maxLines, _) = GetTerminalCapacity(_rtb.Font, _rtb.ClientSize);
-                bool showPrompt = _state != TerminalState.BootNarrative;
-                int availableHistoryLines = showPrompt ? Math.Max(1, maxLines - 1) : maxLines;
-                var visibleLines = _lineBuffer
-                .Skip(Math.Max(0, _lineBuffer.Count - availableHistoryLines))
-                .ToList();
-                if (showPrompt)
-                {
-                    string displayInput = (_state == TerminalState.AwaitingPassword)
+                AppendColoredTerminalLine(visible[i]);
+                if (i < visible.Count - 1 || showInputLine)
+                    _rtb.AppendText(Environment.NewLine);
+            }
+
+            if (showInputLine)
+            {
+                string prompt = GetPromptPrefix();
+                string inputDisplay = _state == TerminalState.AwaitingPassword
                     ? new string('*', _currentInput.Length)
                     : _currentInput;
-                    string cursor = _cursorVisible ? "|" : " ";
-                    visibleLines.Add($"{GetPromptPrefix()}{displayInput}{cursor}");
-                }
-                _rtb.Clear();
-                for (int i = 0; i < visibleLines.Count; i++)
-                {
-                    string line = visibleLines[i];
-                    if (i > 0) _rtb.AppendText(Environment.NewLine);
-                    if (line.StartsWith("[OK]"))
-                    {
-                        AppendColored("[OK]", Color.MediumTurquoise);
-                        _rtb.AppendText(line.Substring(4));
-                    }
-                    else if (line.StartsWith("[READY]"))
-                    {
-                        AppendColored("[READY]", Color.DeepSkyBlue);
-                        _rtb.AppendText(line.Substring(7));
-                    }
-                    else if (line.StartsWith("[!]"))
-                    {
-                        AppendColored("[!]", Color.Gold);
-                        _rtb.AppendText(line.Substring(3));
-                    }
-                    else if (line.StartsWith("[DENIED]") || line.StartsWith("[ERROR]"))
-                    {
-                        int closeIdx = line.IndexOf(']');
-                        if (closeIdx > 0)
-                        {
-                            AppendColored(line.Substring(0, closeIdx + 1), Color.OrangeRed);
-                            _rtb.AppendText(line.Substring(closeIdx + 1));
-                        }
-                        else
-                        {
-                            AppendColored(line, Color.OrangeRed);
-                        }
-                    }
-                    else if (line.StartsWith("◈") || line.StartsWith("⧗") || line.StartsWith("⧖"))
-                    {
-                        AppendColored(line, Color.FromArgb(95, 195, 225));
-                    }
-                    else
-                    {
-                        _rtb.AppendText(line);
-                    }
-                }
+                string cursor = _cursorVisible ? "_" : " ";
+
+                AppendColoredSegment(prompt, Color.FromArgb(95, 195, 225), FontStyle.Bold);
+                AppendColoredSegment(inputDisplay, Color.White, FontStyle.Regular);
+                AppendColoredSegment(cursor, Color.MediumSpringGreen, FontStyle.Bold);
             }
-            finally
+
+            EndUpdate();
+        }
+
+        private void AppendColoredTerminalLine(string line)
+        {
+            if (line.StartsWith("[OK]"))
             {
-                EndUpdate();
+                AppendColoredSegment("[OK]", Color.MediumSpringGreen, FontStyle.Bold);
+                AppendColoredSegment(line.Substring(4), Color.FromArgb(215, 225, 235), FontStyle.Regular);
+            }
+            else if (line.StartsWith("[READY]"))
+            {
+                AppendColoredSegment("[READY]", Color.FromArgb(95, 195, 225), FontStyle.Bold);
+                AppendColoredSegment(line.Substring(7), Color.FromArgb(215, 225, 235), FontStyle.Regular);
+            }
+            else if (line.StartsWith("[SYS]"))
+            {
+                AppendColoredSegment("[SYS]", Color.DeepSkyBlue, FontStyle.Bold);
+                AppendColoredSegment(line.Substring(5), Color.FromArgb(215, 225, 235), FontStyle.Regular);
+            }
+            else if (line.StartsWith("[!]"))
+            {
+                AppendColoredSegment("[!]", Color.Gold, FontStyle.Bold);
+                AppendColoredSegment(line.Substring(3), Color.Gold, FontStyle.Regular);
+            }
+            else if (line.StartsWith("[DENIED]"))
+            {
+                AppendColoredSegment("[DENIED]", Color.IndianRed, FontStyle.Bold);
+                AppendColoredSegment(line.Substring(8), Color.IndianRed, FontStyle.Regular);
+            }
+            else if (line.StartsWith("HYDRA OS Kernel Shell"))
+            {
+                AppendColoredSegment(line, Color.FromArgb(95, 195, 225), FontStyle.Bold);
+            }
+            else
+            {
+                AppendColoredSegment(line, Color.FromArgb(215, 225, 235), FontStyle.Regular);
             }
         }
-        private void AppendColored(string text, Color color)
+
+        private void AppendColoredSegment(string text, Color color, FontStyle style)
         {
             _rtb.SelectionStart = _rtb.TextLength;
             _rtb.SelectionLength = 0;
             _rtb.SelectionColor = color;
+            _rtb.SelectionFont = new Font(_rtb.Font, style);
             _rtb.AppendText(text);
-            _rtb.SelectionColor = _rtb.ForeColor;
         }
+
     }
 }

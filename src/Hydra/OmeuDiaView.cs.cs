@@ -413,7 +413,8 @@ WHERE entrada_id = @id;";
                     }
                 }
             }
-            _notify?.Push("CAPTAIN'S LOG", "Entrada gravada em data/sistema.sqlite.", HydraNoticeLevel.Success);
+            _notify?.Push("CAPTAIN'S LOG", "Entrada gravada em _app/_data/vault/kernel.sqlite.", HydraNoticeLevel.Success);
+
             LoadEntries();
         }
         private void AppendSupplementalNote()

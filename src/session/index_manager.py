@@ -35,20 +35,18 @@ def _build_memorized_office_docs(user_docs_dir: Path) -> list[tuple[str, str, st
     return [
         ("FIN", "FIN-0001", "Northwind Reference", str(user_docs_dir / "FIN" / "FIN-0001_NORTHWIND_REF.accdb")),
         ("FIN", "FIN-0002", "Personal Ledger", str(user_docs_dir / "FIN" / "FIN-0002_PERSONAL_LEDGER.accdb")),
-        ("FIN", "FIN-0003", "Monthly Budget", str(user_docs_dir / "FIN" / "FIN-0003_MONTHLY_BUDGET.xlsx")),
-        ("FIN", "FIN-0004", "Transaction Register", str(user_docs_dir / "FIN" / "FIN-0004_TRANSACTION_REGISTER.xlsx")),
-        ("FIN", "FIN-0005", "Expenses Analysis", str(user_docs_dir / "FIN" / "FIN-0005_EXPENSES_ANALYSIS.xlsx")),
-        ("USR", "USR-0001", "Personal Profile", str(user_docs_dir / "USR" / "USR-0001_PERSONAL_PROFILE.accdb")),
+        ("FIN", "FIN-0003", "Time & Billing", str(user_docs_dir / "FIN" / "FIN-0003_TIME_BILLING.accdb")),
+        ("FIN", "FIN-0004", "Business Expenses", str(user_docs_dir / "FIN" / "FIN-0004_BUSINESS_EXPENSES.accdb")),
+        ("FIN", "FIN-0005", "Monthly Budget", str(user_docs_dir / "FIN" / "FIN-0005_MONTHLY_BUDGET.xlsx")),
+        ("USR", "USR-0001", "Profile Dossier", str(user_docs_dir / "USR" / "USR-0001_PROFILE_DOSSIER.accdb")),
         ("USR", "USR-0002", "Appointments", str(user_docs_dir / "USR" / "USR-0002_APPOINTMENTS.accdb")),
         ("USR", "USR-0003", "Contacts", str(user_docs_dir / "USR" / "USR-0003_CONTACTS.accdb")),
-        ("USR", "USR-0004", "Personal Inventory", str(user_docs_dir / "USR" / "USR-0004_PERSONAL_INVENTORY.accdb")),
-        ("USR", "USR-0005", "Task Management", str(user_docs_dir / "USR" / "USR-0005_TASK_MANAGEMENT.accdb")),
+        ("USR", "USR-0004", "Task Manager", str(user_docs_dir / "USR" / "USR-0004_TASK_MANAGER.accdb")),
         ("HYDR", "HYDR-0001", "System Plan", str(user_docs_dir / "PROC" / "HYDR-0001_SYSTEM_PLAN.accdb")),
         ("HYDR", "HYDR-0002", "Bug Tracker", str(user_docs_dir / "PROC" / "HYDR-0002_BUG_TRACKER.accdb")),
-
         ("HOUS", "HOUS-0001", "Home Inventory", str(user_docs_dir / "HOUS" / "HOUS-0001_HOME_INVENTORY.accdb")),
         ("NUTR", "NUTR-0001", "Daily Nutrition Log", str(user_docs_dir / "NUTR" / "NUTR-0001_DAILY_LOG.accdb")),
-        ("EDUC", "EDUC-0001", "Education Lifecycle", str(user_docs_dir / "EDUC" / "EDUC-0001_EDUCATION.accdb")),
+        ("EDUC", "EDUC-0001", "Courses & Training", str(user_docs_dir / "EDUC" / "EDUC-0001_COURSES_TRAINING.accdb")),
         ("HLTH", "HLTH-0001", "Medical Visits", str(user_docs_dir / "HLTH" / "HLTH-0001_MEDICAL_VISITS.accdb")),
         ("SEC", "VAULT-0001", "Master Auth Vault", str(local_vault / "auth.vault")),
     ]
@@ -177,6 +175,10 @@ def sync_office_docs(db_path: Path, session, user_docs_dir=None) -> int:
             """,
             (domain_code, doc_code, title, target_path, exists, now),
         )
+    valid_codes = [item[1] for item in memorized]
+    placeholders = ",".join("?" for _ in valid_codes)
+    cur.execute(f"DELETE FROM office_docs WHERE doc_code NOT IN ({placeholders});", valid_codes)
+
 
     conn.commit()
     conn.close()

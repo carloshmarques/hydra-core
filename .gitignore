@@ -32,16 +32,9 @@ ignore.*
 *.pem
 *.key
 
-# Dados Vivos Pessoais, Logs de Sessao & Cofre Privado (NUNCA vao para o Git)
 /data/
 /Data/
-/_data/
-/_posts/
-/_drafts/
-/_site/
-/.markdowndb/
-_app/_data/vault/*.sqlite
-_app/_data/vault/*.db
+_app/_data/vault/*
 
 # Media Pesada Local (MP3 / Imagens de Moods)
 assets/moods/
@@ -54,5 +47,7 @@ assets/moods/
 *.bak*
 *.sqlite
 *.db
+!_app/_data/templates/vault/kernel.sqlite
+
 
 ###< carloshmarques/hydra-core ###
