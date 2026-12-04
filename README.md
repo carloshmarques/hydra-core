@@ -62,19 +62,6 @@
 
 ---
 
-
-## Arquitetura & Interface (`Pure Obsidian`)
-
-![Estrutura de Documentação & Logs](_docs/diagram.svg)
-
-### Layout Conceitual & Evolução
-
-| Mockup Estrutural | Capturas de Ecrã (`_docs/screenshots/`) |
-| :---: | :---: |
-| ![Side Layout Mockup](_docs/screenshots/side-layout-mockup.svg) | *(Adiciona aqui os teus prints de `_docs/screenshots/`)* |
-
-
----
 ## ⚠️ **Project tree**
 
 ```text
