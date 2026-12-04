@@ -11,21 +11,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Added
 
-* **Cartório (`codex.py`) & Kernel Database (`kernel.sqlite`):** Registry table `codex` with 19 official system/domain codes, entry prefixes, and regex validation patterns linked via foreign key to the `application` table (`HYDR`).
-* **System Discovery Engine (`system_discovery.py`):** Automated host environment probing (`pt-PT`, storage drives, Git branch/remote) rendering clean `application.json`, `host.json`, and `defaults.cfg` drivers from `_app/_data/templates/application/`.
-* **Directory Tree & PathResolver (`index_manager.py`, `path_resolver.py`):** Master `[index]` catalog mapping 14 `APP` and `USER` paths (including `TMP-001` for *HydraState Crash Recovery* and `BKP-0001` for shadow backups in `D:\HydraBackups`) with Linux-style directory verification and dynamic `./` path resolution.
-* **Session Narrative & Logging (`typewriter.py`, `session.py`):** Character-by-character console narration (TTS-ready) with `DD/MM/YYYY-AM/PM` headers and isolated per-session log folders (`data/logs/YYYYMMDD_HHMMSS/session_logs.txt`).
-* **Organized Template & Docs Tree:** Separated `_app/_data/templates/application/`, `_app/_data/templates/user/profiles/` (`profile.json.tpl`), `_app/_data/templates/user/docs/` (`ROADMAP_PLAN.xlsx`), and `_app/_docs/planning.md`.
-* **Chained Authentication Audio & Mood Curation (`Form1.cs`, `OsirisMoodCycler.cs`, `IntegrityService.cs`):** Sequential WPF `MediaPlayer` playback, self-healing audio assets, and dynamic mood media curation.
+* **Bidirectional Medical Appointments Sync:** Link `SaudeView.cs` (`DOM_SAUDE`) directly to `saude_consultas` in `kernel.sqlite` so appointments created or updated in `UserProfileView` appear automatically in both views.
+* **Dual Receipt Attachments & Storage Agnosticism:** Support two separate document attachments per ledger entry (`Comprovativo Pagamento` + `Fatura / Recibo`), agnostic Conky drive telemetry (`C:\` + 2 largest drives), interactive terminal `backup` target selection, and safe-eject warnings for external drives on `poweroff`.
+
+---
+
+## [0.1.0-alpha] - 2026-12-04
+
+### Added
+
+* **6-Tab Sovereign User Profile (`UserProfileView.cs` — `USR-001`):** Complete personal dossier persisted in `kernel.sqlite` covering Identity, Civil & Banking Data (`utilizador_dados_mecanograficos`), Special Circumstances (`utilizador_special_circumstances`), Emergency Guardians (`utilizador_contactos_emergencia`), Healthcare Specialists (`saude_medicos_especialidades`), Appointments (`saude_consultas`), and Socioeconomic / PSI Profile (`utilizador_socioeconomico`).
+* **Automatic Sovereign Document Indexing (`DOC-USR` & `DOC-FIN`):** Non-intrusive file indexing preserving user-chosen paths under `USR-001`, automatic relocation lookup on load, `codex` / `office_docs` registration, and mirrored shadow backups in `BKP`.
+* **4-Tab Finance & Monetary Inventory (`FinancasView.cs` — `DOM_FIN`):** SQLite-backed personal ledger (`financas_contas`, `financas_entidades`, `financas_receitas_origens`, `financas_movimentos`) supporting multiple monetary containers (*Banco CTT*, *Carteira Física*), PSI recurring income templates, invoice attachments, and full in-place row editing without deletion.
+* **9-Chevron Stargate Authentication & Sidebar Avatar (`Form1.cs`, `Desktop.cs`, `CryptoVaultService.cs`):** Interactive Stargate glyph dialer, Point of Origin center trigger, AES-256 vault sync with `kernel.sqlite [utilizadores]`, and live sidebar avatar rendering.
+* **Cartório (`codex.py`), Discovery & Lifecycle Engine (`session.py`, `index_manager.py`, `crash_reporter.py`):** Portable SQLite kernel, host environment discovery (`pt-PT`), dynamic path indexing, SAPI typewriter narration, System Tray minimization, and automated crash reporting.
 
 ### Changed
 
-* **Standardized English Codebase & `.gitignore`:** Enforced 100% English technical schemas and identifiers across Python modules, templates, and `.gitignore` (ignoring local `_data/`, `_docs/`, `data/`, and `.sqlite` runtime files).
-* **Repository Root & Terminal Dock (`HostDriverService.cs`, `Desktop.cs`):** Exposed `RepoRoot` property and simplified the Git Bash welcome prompt.
+* **Sanitized Public Kernel Template (`_app/_data/templates/vault/kernel.sqlite`):** Updated clean template schema with all profile, health, and finance tables while stripping personal records for safe `git clone` portability.
+* **Unified Desktop Shell (`Desktop.cs`, `OmeuDiaView.cs`, `IntegrityService.cs`):** Consolidated daily logs (`o_meu_dia`), calendar tickets (`agenda_tickets`), and automatic backup restoration onto `kernel.sqlite`.
 
 ### Removed
 
-* Legacy mixed-language driver JSONs, early SQLite prototypes, and obsolete Jekyll/launcher scripts from `data/drivers/` and `scripts/`.
+* Legacy `financas_ledger.json` flat-file persistence and early `sistema.sqlite` prototypes.
 
 ---
 

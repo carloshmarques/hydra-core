@@ -70,24 +70,16 @@ namespace Hydra
             LoadAllData();
         }
 
-        private string GetProfileDocumentsDir()
+        private string GetUserRootDir()
         {
-            string oneDriveDocs = Path.Combine(
+            string usrDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "OneDrive", "Documents", "Sistema", "Utilizadores", "USR-001", "Perfil", "Documentos");
+                "OneDrive", "Documents", "Sistema", "Utilizadores", "USR-001");
 
-            if (Directory.Exists(Path.GetDirectoryName(oneDriveDocs)))
-            {
-                Directory.CreateDirectory(oneDriveDocs);
-                return oneDriveDocs;
-            }
-
-            string fallback = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "HydraOS", "Docs", "USR", "Documentos");
-            Directory.CreateDirectory(fallback);
-            return fallback;
+            if (Directory.Exists(usrDir)) return usrDir;
+            return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
+
 
         private string GetBackupDocumentsDir()
         {
@@ -200,7 +192,7 @@ namespace Hydra
                     using (var cx = new SQLiteCommand("INSERT OR IGNORE INTO codex (code, category, name, entry_prefix, regex_pattern, description) VALUES ('DOC-USR', 'DOCUMENT', 'Comprovativo Utilizador', 'DOC-USR-', '^DOC-USR-[0-9]{4}$', 'Comprovativos oficiais do perfil do utilizador');", conn))
                         cx.ExecuteNonQuery();
 
-                    string docsDir = GetProfileDocumentsDir();
+                    string docsDir = GetUserRootDir();
                     using (var ix = new SQLiteCommand("INSERT OR IGNORE INTO [index] (dir_code, scope, domain, dir_path, purpose, created_at) VALUES ('USR-DOC-001', 'USER', 'Documentos Perfil', @p, 'Pasta soberana de comprovativos oficiais (CC, IBAN, Atestado)', @dt);", conn))
                     {
                         ix.Parameters.AddWithValue("@p", docsDir);
@@ -407,6 +399,7 @@ namespace Hydra
             btnAttachDoc.Location = new Point(280, 3);
             btnAttachDoc.Height = 26;
             btnAttachDoc.Click += BtnAttachProfileDoc_Click;
+
             var btnOpenDoc = CreateActionButton("Abrir Ficheiro", Color.FromArgb(95, 195, 225), 120);
             btnOpenDoc.Location = new Point(473, 3);
             btnOpenDoc.Height = 26;
@@ -426,6 +419,81 @@ namespace Hydra
             grid.Controls.Add(_gridProfileDocs, 0, 19);
             tab.Controls.Add(grid);
         }
+
+        private void BtnAttachProfileDoc_Click(object sender, EventArgs e)
+        {
+            using (var ofd = new OpenFileDialog
+            {
+                Title = "Selecionar Comprovativo Oficial (Indexa localização atual + BKP)",
+                InitialDirectory = GetUserRootDir(),
+                Filter = "Todos os Ficheiros|*.*|Documentos e Imagens|*.pdf;*.png;*.jpg;*.jpeg;*.doc;*.docx;*.xlsx"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+
+                string tipo = string.IsNullOrWhiteSpace(_cmbDocTipo.Text) ? Path.GetFileNameWithoutExtension(ofd.FileName) : _cmbDocTipo.Text.Trim();
+                string chosenPath = ofd.FileName;
+                string bkpDir = GetBackupDocumentsDir();
+                string bkpPath = Path.Combine(bkpDir, Path.GetFileName(chosenPath));
+
+                try { File.Copy(chosenPath, bkpPath, true); } catch { }
+
+                using (var conn = new SQLiteConnection($"Data Source={_sqlitePath};Version=3;"))
+                {
+                    conn.Open();
+                    // Se o mesmo ficheiro já estava indexado noutra pasta, atualiza o caminho em vez de duplicar
+                    using (var chk = new SQLiteCommand("SELECT doc_id, doc_code FROM office_docs WHERE domain_code='DOC-USR' AND (LOWER(title)=LOWER(@t) OR LOWER(target_path) LIKE @fn) LIMIT 1;", conn))
+                    {
+                        chk.Parameters.AddWithValue("@t", tipo);
+                        chk.Parameters.AddWithValue("@fn", "%" + Path.GetFileName(chosenPath).ToLowerInvariant());
+                        using (var cr = chk.ExecuteReader())
+                        {
+                            if (cr.Read())
+                            {
+                                long existingId = Convert.ToInt64(cr["doc_id"]);
+                                string existingCode = cr["doc_code"].ToString();
+                                cr.Close();
+
+                                using (var upd = new SQLiteCommand("UPDATE office_docs SET title=@t, target_path=@p, exists_on_disk=1, verified_at=@dt WHERE doc_id=@id;", conn))
+                                {
+                                    upd.Parameters.AddWithValue("@t", tipo);
+                                    upd.Parameters.AddWithValue("@p", chosenPath);
+                                    upd.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                                    upd.Parameters.AddWithValue("@id", existingId);
+                                    upd.ExecuteNonQuery();
+                                }
+
+                                _lblStatus.Text = $"[OK] '{existingCode}' re-indexado na nova localização + backup atualizado em BKP.";
+                                _lblStatus.ForeColor = Color.MediumSpringGreen;
+                                LoadAllData();
+                                return;
+                            }
+                        }
+                    }
+
+                    int nextNum = 1;
+                    using (var cCmd = new SQLiteCommand("SELECT COUNT(*) + 1 FROM office_docs WHERE domain_code='DOC-USR';", conn))
+                        nextNum = Convert.ToInt32(cCmd.ExecuteScalar());
+
+                    string docCode = $"DOC-USR-{nextNum:D4}";
+                    using (var ins = new SQLiteCommand("INSERT INTO office_docs (domain_code, doc_code, title, target_path, exists_on_disk, verified_at) VALUES ('DOC-USR', @code, @title, @path, 1, @dt);", conn))
+                    {
+                        ins.Parameters.AddWithValue("@code", docCode);
+                        ins.Parameters.AddWithValue("@title", tipo);
+                        ins.Parameters.AddWithValue("@path", chosenPath);
+                        ins.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        ins.ExecuteNonQuery();
+                    }
+
+                    _lblStatus.Text = $"[OK] Comprovativo '{docCode}' indexado na localização atual + cópia enviada para BKP.";
+                    _lblStatus.ForeColor = Color.MediumSpringGreen;
+                }
+
+                LoadAllData();
+            }
+        }
+
+
         private void BuildTabCircumstances(TabPage tab)
         {
             var pnlAdd = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.FromArgb(14, 18, 25), Padding = new Padding(12, 8, 12, 8) };
@@ -756,8 +824,11 @@ namespace Hydra
                 }
                 if (_cmbConsMedico.Items.Count > 0 && _cmbConsMedico.SelectedIndex < 0)
                     _cmbConsMedico.SelectedIndex = 0;
-                BindGridNoParam(conn, _gridProfileDocs, "SELECT doc_id AS ID, doc_code AS Código, title AS Comprovativo, target_path AS Caminho, exists_on_disk AS Disco FROM office_docs WHERE domain_code='DOC-USR' ORDER BY doc_id ASC;");
+
+                ReindexProfileDocuments(conn);
+                BindGridNoParam(conn, _gridProfileDocs, "SELECT doc_id AS ID, doc_code AS Código, title AS Comprovativo, target_path AS Caminho, exists_on_disk AS Disco FROM office_docs WHERE domain_code IN ('DOC-USR', 'USR', 'GUARD') ORDER BY doc_id ASC;");
                 BindGrid(conn, _gridCircumstances, "SELECT circumstance_id AS ID, titulo AS Condição, severidade AS Severidade, descricao AS Descrição, ativo AS Ativo FROM utilizador_special_circumstances WHERE utilizador_id=@uid ORDER BY circumstance_id ASC;");
+
                 BindGrid(conn, _gridGuardians, "SELECT contacto_id AS ID, first_name AS Nome, last_name AS Apelido, relationship AS Parentesco, mobile_phone AS Telemóvel, home_phone AS Fixo, email AS Email, notes AS Notas FROM utilizador_contactos_emergencia WHERE utilizador_id=@uid ORDER BY contacto_id ASC;");
                 BindGrid(conn, _gridDoctors, "SELECT medico_id AS ID, nome_medico AS Médico, especialidade AS Especialidade, clinica_hospital AS Local, telefone AS Telefone, acordo_sns_seguro AS Acordo FROM saude_medicos_especialidades WHERE utilizador_id=@uid ORDER BY medico_id ASC;");
                 BindGrid(conn, _gridConsultas, "SELECT consulta_id AS ID, data_consulta AS Data, medico_nome AS Médico, tipo_consulta AS Tipo, estado AS Estado, motivo AS Motivo, sintomas AS Sintomas FROM saude_consultas WHERE utilizador_id=@uid ORDER BY data_consulta DESC;");
@@ -786,48 +857,56 @@ namespace Hydra
                 grid.DataSource = dt;
             }
         }
-        private void BtnAttachProfileDoc_Click(object sender, EventArgs e)
+        private void ReindexProfileDocuments(SQLiteConnection conn)
         {
-            using (var ofd = new OpenFileDialog
+            string usrRoot = GetUserRootDir();
+            string bkpDir = GetBackupDocumentsDir();
+
+            using (var cmd = new SQLiteCommand("SELECT doc_id, title, target_path FROM office_docs WHERE domain_code='DOC-USR';", conn))
+            using (var r = cmd.ExecuteReader())
             {
-                Title = "Selecionar Comprovativo Oficial para Pasta Soberana USR-001",
-                Filter = "Documentos & Imagens (.pdf;.png;.jpg;.jpeg;.doc;.docx)|.pdf;.png;.jpg;.jpeg;.doc;.docx|Todos (.)|."
-            })
-            {
-                if (ofd.ShowDialog(this) != DialogResult.OK) return;
-                string tipo = string.IsNullOrWhiteSpace(_cmbDocTipo.Text) ? "Comprovativo Oficial" : _cmbDocTipo.Text.Trim();
-                string ext = Path.GetExtension(ofd.FileName);
-                string docsDir = GetProfileDocumentsDir();
-                string bkpDir = GetBackupDocumentsDir();
-                using (var conn = new SQLiteConnection($"Data Source={_sqlitePath};Version=3;"))
+                var updates = new System.Collections.Generic.List<(long id, string newPath, int exists)>();
+                while (r.Read())
                 {
-                    conn.Open();
-                    int nextNum = 1;
-                    using (var cCmd = new SQLiteCommand("SELECT COUNT(*) + 1 FROM office_docs WHERE domain_code='DOC-USR';", conn))
+                    long id = Convert.ToInt64(r["doc_id"]);
+                    string curPath = r["target_path"]?.ToString() ?? string.Empty;
+
+                    if (!string.IsNullOrWhiteSpace(curPath) && File.Exists(curPath))
                     {
-                        nextNum = Convert.ToInt32(cCmd.ExecuteScalar());
+                        updates.Add((id, curPath, 1));
                     }
-                    string docCode = $"DOC-USR-{nextNum:D4}";
-                    string safeName = string.Join("", tipo.Split(Path.GetInvalidFileNameChars())).Replace(" ", "");
-                    string fileName = $"{docCode}_{safeName}{ext}";
-                    string destPath = Path.Combine(docsDir, fileName);
-                    string bkpPath = Path.Combine(bkpDir, fileName);
-                    File.Copy(ofd.FileName, destPath, true);
-                    File.Copy(destPath, bkpPath, true);
-                    using (var ins = new SQLiteCommand("INSERT INTO office_docs (domain_code, doc_code, title, target_path, exists_on_disk, verified_at) VALUES ('DOC-USR', @code, @title, @path, 1, @dt);", conn))
+                    else if (!string.IsNullOrWhiteSpace(curPath) && Directory.Exists(usrRoot))
                     {
-                        ins.Parameters.AddWithValue("@code", docCode);
-                        ins.Parameters.AddWithValue("@title", tipo);
-                        ins.Parameters.AddWithValue("@path", destPath);
-                        ins.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-                        ins.ExecuteNonQuery();
+                        string fileName = Path.GetFileName(curPath);
+                        string[] found = Directory.GetFiles(usrRoot, fileName, SearchOption.AllDirectories);
+                        if (found.Length > 0)
+                        {
+                            string relocated = found[0];
+                            updates.Add((id, relocated, 1));
+                            try { File.Copy(relocated, Path.Combine(bkpDir, fileName), true); } catch { }
+                        }
+                        else
+                        {
+                            updates.Add((id, curPath, 0));
+                        }
                     }
-                    _lblStatus.Text = $@"[OK] Comprovativo '{docCode}' guardado em USR-001\Perfil\Documentos + BKP + indexado no office_docs.";
-                    _lblStatus.ForeColor = Color.MediumSpringGreen;
                 }
-                LoadAllData();
+                r.Close();
+
+                foreach (var u in updates)
+                {
+                    using (var up = new SQLiteCommand("UPDATE office_docs SET target_path=@p, exists_on_disk=@e, verified_at=@dt WHERE doc_id=@id;", conn))
+                    {
+                        up.Parameters.AddWithValue("@p", u.newPath);
+                        up.Parameters.AddWithValue("@e", u.exists);
+                        up.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        up.Parameters.AddWithValue("@id", u.id);
+                        up.ExecuteNonQuery();
+                    }
+                }
             }
         }
+
         private void BtnOpenProfileDoc_Click(object sender, EventArgs e)
         {
             if (_gridProfileDocs.CurrentRow == null) return;
@@ -1103,7 +1182,12 @@ notas_socioeconomicas=excluded.notas_socioeconomicas, updated_at=excluded.update
         }
         private void BtnChangePic_Click(object sender, EventArgs e)
         {
-            using (var ofd = new OpenFileDialog { Filter = "Imagens (.png;.jpg;.jpeg;.bmp)|.png;.jpg;.jpeg;.bmp" })
+            using (var ofd = new OpenFileDialog
+            {
+                Title = "Selecionar Foto de Perfil (picuser)",
+                InitialDirectory = GetUserRootDir(),
+                Filter = "Todos os Ficheiros|*.*|Imagens|*.png;*.jpg;*.jpeg;*.bmp"
+            })
             {
                 if (ofd.ShowDialog(this) == DialogResult.OK)
                 {
@@ -1118,6 +1202,7 @@ notas_socioeconomicas=excluded.notas_socioeconomicas, updated_at=excluded.update
                 }
             }
         }
+
         private void RefreshAvatarPreview()
         {
             string avatarPath = _vault.GetUserAvatarPath(_username, _sqlitePath);
