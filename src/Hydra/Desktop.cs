@@ -1432,6 +1432,19 @@ namespace Hydra
             _pnlSidebar.Controls.Add(pnlUserCard);
         }
 
+        private void OpenUserProfileDialog(string username, string role)
+        {
+            if (_pnlWorkspaceOutlet == null || _pnlWorkspaceOutlet.IsDisposed) return;
+
+            var driver = new HostDriverService();
+            var profileView = new UserProfileView(username, driver.SqlitePath);
+            profileView.ProfileUpdated += () => LoadSidebarAvatarImage(username);
+
+            _pnlWorkspaceOutlet.Controls.Clear();
+            _pnlWorkspaceOutlet.Controls.Add(profileView);
+        }
+
+
         private bool LoadSidebarAvatarImage(string username)
         {
             try
@@ -1471,112 +1484,7 @@ namespace Hydra
         }
 
 
-        private void OpenUserProfileDialog(string username, string role)
-        {
-            using (var dlg = new Form())
-            {
-                dlg.Text = $"HYDRA PROFILE // {username.ToUpperInvariant()}";
-                dlg.Size = new Size(440, 290);
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dlg.MaximizeBox = false;
-                dlg.MinimizeBox = false;
-                dlg.BackColor = Color.Black;
-                dlg.ForeColor = Color.WhiteSmoke;
-
-                var picPreview = new PictureBox
-                {
-                    Size = new Size(84, 84),
-                    Location = new Point(24, 24),
-                    SizeMode = PictureBoxSizeMode.Zoom,
-                    BackColor = Color.FromArgb(14, 18, 24),
-                    BorderStyle = BorderStyle.FixedSingle,
-                    Image = _picUser.Image != null ? (Image)_picUser.Image.Clone() : null
-                };
-
-                var lblInfo = new Label
-                {
-                    Text = $"UTILIZADOR: {username}\nPERFIL: [{role}]\nHOST: {Environment.MachineName}\nCOFRE: kernel.sqlite [utilizadores]",
-                    Font = new Font("Consolas", 9.5F, FontStyle.Regular),
-                    ForeColor = Color.FromArgb(200, 230, 255),
-                    Location = new Point(126, 26),
-                    Size = new Size(280, 82)
-                };
-
-                var btnPickPic = new Button
-                {
-                    Text = "Escolher Foto (picuser)...",
-                    Location = new Point(24, 130),
-                    Size = new Size(190, 34),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(14, 28, 38),
-                    ForeColor = Color.FromArgb(95, 195, 225),
-                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                    Cursor = Cursors.Hand
-                };
-                btnPickPic.FlatAppearance.BorderColor = Color.FromArgb(95, 195, 225);
-
-                var btnOpenAccess = new Button
-                {
-                    Text = "Abrir Dossier (USR-0001)",
-                    Location = new Point(226, 130),
-                    Size = new Size(180, 34),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(18, 22, 28),
-                    ForeColor = Color.WhiteSmoke,
-                    Font = new Font("Segoe UI", 9F, FontStyle.Regular),
-                    Cursor = Cursors.Hand
-                };
-                btnOpenAccess.FlatAppearance.BorderColor = Color.DimGray;
-
-                var btnClose = new Button
-                {
-                    Text = "Fechar",
-                    Location = new Point(316, 195),
-                    Size = new Size(90, 30),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(20, 20, 24),
-                    ForeColor = Color.LightGray,
-                    DialogResult = DialogResult.OK
-                };
-
-                btnPickPic.Click += (s, e) =>
-                {
-                    using (var ofd = new OpenFileDialog())
-                    {
-                        ofd.Title = "Selecionar Foto de Perfil (picuser)";
-                        ofd.Filter = "Imagens (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
-                        if (ofd.ShowDialog(dlg) == DialogResult.OK)
-                        {
-                            var driver = new HostDriverService();
-                            var vault = new CryptoVaultService();
-                            string saved = vault.SaveUserAvatarPath(username, ofd.FileName, driver.SqlitePath);
-                            if (!string.IsNullOrWhiteSpace(saved))
-                            {
-                                LoadSidebarAvatarImage(username);
-                                picPreview.Image = _picUser.Image != null ? (Image)_picUser.Image.Clone() : null;
-                                _events.Record("USER_AVATAR_UPDATED", $"Updated avatar_path for {username}");
-                                _notify.Push("PERFIL", "Foto de utilizador gravada em kernel.sqlite.", HydraNoticeLevel.Success);
-                            }
-                        }
-                    }
-                };
-
-                btnOpenAccess.Click += (s, e) =>
-                {
-                    string profileDb = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        "HydraOS", "Docs", "USR", "USR-0001_PROFILE_DOSSIER.accdb");
-                    if (File.Exists(profileDb))
-                        Process.Start(new ProcessStartInfo(profileDb) { UseShellExecute = true });
-                    else
-                        MessageBox.Show($"Profile database not found:\n{profileDb}", "HYDRA Profile", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                };
-
-                dlg.Controls.AddRange(new Control[] { picPreview, lblInfo, btnPickPic, btnOpenAccess, btnClose });
-                dlg.ShowDialog(this);
-            }
-        }
+        
 
         private Image RenderUserAvatar()
         {

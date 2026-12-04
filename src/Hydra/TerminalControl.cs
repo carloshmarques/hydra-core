@@ -98,7 +98,8 @@ namespace Hydra
             _narrativeTimer = new Timer { Interval = 140 };
             _narrativeTimer.Tick += NarrativeTimer_Tick;
 
-            _stargateTimer = new Timer { Interval = _isFastBoot ? 65 : 260 };
+            _stargateTimer = new Timer { Interval = _isFastBoot ? 65 : 950 };
+
             _stargateTimer.Tick += StargateTimer_Tick;
 
             _cursorTimer = new Timer { Interval = 530 };
@@ -266,7 +267,7 @@ namespace Hydra
             _authenticatedUserToLaunch = username;
             _state = TerminalState.DialingStargate;
             AppendLine($"[SYS] Engaging Stargate dial sequence ({dialResult.OriginCoordinate})...");
-            _stargateTimer.Interval = _isFastBoot ? 65 : 260;
+            _stargateTimer.Interval = _isFastBoot ? 65 : 2500;
             _stargateTimer.Start();
         }
 
@@ -277,20 +278,24 @@ namespace Hydra
                 var step = _stargateQueue.Dequeue();
                 string prefix = step.Index == 10 ? "[READY]" : "[CHEVRON]";
                 AppendLine($"{prefix} {step.CodeName} -> {step.Telemetry}");
-                if (!_isFastBoot && (step.Index == 7 || step.Index == 10))
+                if (!_isFastBoot)
                     _voice.SpeakAsync(step.VoiceCue, interruptCurrent: true);
                 ChevronStepEngaged?.Invoke(step.Index, step.CodeName);
+                _stargateTimer.Interval = _isFastBoot ? 65 : (step.Index == 10 ? 3200 : 2500);
                 return;
             }
+
 
             _stargateTimer.Stop();
             AppendLine($"[OK] Access granted. Welcome back, {_authenticatedUserToLaunch} [su].");
             AppendLine("[OK] Mounting Desktop environment...");
-            _voice.SpeakAsync($"Event horizon established. Welcome back, {_authenticatedUserToLaunch}.", interruptCurrent: true);
             _state = TerminalState.InteractiveShell;
             RenderBuffer();
             LoginSucceeded?.Invoke(_authenticatedUserToLaunch);
         }
+
+
+        
         private void Rtb_KeyDown(object sender, KeyEventArgs e)
         {
             if (_state == TerminalState.BootNarrative || _state == TerminalState.DialingStargate)

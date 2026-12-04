@@ -136,10 +136,52 @@ namespace Hydra
             {
                 pictureBox1.ImageLocation = null;
                 var old = pictureBox1.Image;
-                pictureBox1.Image = RenderGenericLoginIconOnObsidian(pictureBox1.Width > 0 ? pictureBox1.Width : 120);
+                int boxSize = pictureBox1.Width > 0 ? pictureBox1.Width : 120;
+                string activeUser = string.IsNullOrWhiteSpace(_session.ActiveUsername) ? _authenticatedUser : _session.ActiveUsername;
+                var vault = new CryptoVaultService();
+                string avatarPath = vault.GetUserAvatarPath(activeUser, _driver.SqlitePath);
+
+                if (!string.IsNullOrWhiteSpace(avatarPath) && File.Exists(avatarPath))
+                    pictureBox1.Image = RenderUserAvatarOnEventHorizon(avatarPath, boxSize);
+                else
+                    pictureBox1.Image = RenderGenericLoginIconOnObsidian(boxSize);
+
                 old?.Dispose();
             }
+
         }
+
+        private static Bitmap RenderUserAvatarOnEventHorizon(string avatarPath, int size)
+        {
+            int s = Math.Max(80, size);
+            var canvas = new Bitmap(s, s);
+            using (var g = Graphics.FromImage(canvas))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Black);
+
+                using (var fs = new FileStream(avatarPath, FileMode.Open, FileAccess.Read))
+                using (var raw = Image.FromStream(fs))
+                {
+                    int pad = 8;
+                    int d = s - (pad * 2);
+                    using (var path = new GraphicsPath())
+                    {
+                        path.AddEllipse(pad, pad, d, d);
+                        g.SetClip(path);
+                        g.DrawImage(raw, pad, pad, d, d);
+                        g.ResetClip();
+                    }
+                }
+
+                using (var pen = new Pen(Color.MediumSpringGreen, 2.5f))
+                {
+                    g.DrawEllipse(pen, 5, 5, s - 11, s - 11);
+                }
+            }
+            return canvas;
+        }
+
 
         private static string ResolveAssetFile(params string[] relativeParts)
         {
@@ -338,34 +380,42 @@ namespace Hydra
         {
             _authenticatedUser = string.IsNullOrWhiteSpace(username) ? "carlo" : username.Trim();
             string displayUser = _authenticatedUser.Substring(0, 1).ToUpperInvariant() + _authenticatedUser.Substring(1);
+
             StargateAuthResult auth = _stargate.EngageDialSequence(_authenticatedUser, _authenticatedUser);
             _session.LogEvent("STARGATE_LOCK", $"Token={auth.StellarSessionToken} | Origin={auth.OriginCoordinate}");
             _events.Record("SYS_STARGATE_OPEN", $"Event horizon locked for {displayUser} [{auth.StellarSessionToken}]");
+
             var mediaDriver = new MediaCuratorDriver();
             string moodsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Videos", "Moods");
-            string voivodSample = File.Exists(Path.Combine(moodsDir, "we_are_connected.mp3"))
-            ? Path.Combine(moodsDir, "we_are_connected.mp3")
-            : mediaDriver.ResolveSoundAssetPath("we_are_connected.mp3");
-            string cylonMp3 = File.Exists(Path.Combine(moodsDir, "cylon_command.mp3"))
-            ? Path.Combine(moodsDir, "cylon_command.mp3")
-            : mediaDriver.ResolveSoundAssetPath("cylon_command.mp3");
-            if (!string.IsNullOrEmpty(voivodSample) && File.Exists(voivodSample))
+
+            string voivodSample = ResolveAudioAsset(moodsDir, mediaDriver, "we_are_connected.mp3");
+            string cylonMp3 = ResolveAudioAsset(moodsDir, mediaDriver, "cylon_command.mp3");
+
+            if (!string.IsNullOrEmpty(voivodSample))
             {
-                PlayAudioChainAsync(voivodSample, cylonMp3);
+                Task.Run(() => PlaySingleMp3(voivodSample, "hydra_voivod"));
             }
             else
             {
-                _voice.SpeakAsync("Chevron 7 locked. Point of origin engaged. We are connected.", interruptCurrent: true);
-                if (!string.IsNullOrEmpty(cylonMp3) && File.Exists(cylonMp3))
-                    PlayAudioChainAsync(cylonMp3, null);
+                _voice.SpeakAsync("Point of origin engaged. We are connected.", interruptCurrent: true);
             }
-            var mountTimer = new System.Windows.Forms.Timer { Interval = 2200 };
+
+            var mountTimer = new System.Windows.Forms.Timer { Interval = 7000 };
+
             mountTimer.Tick += (s, e) =>
             {
                 mountTimer.Stop();
                 mountTimer.Dispose();
+
                 _handoverToDesktop = true;
                 var desktop = new Desktop(_session, _emphaticPause, _voice, _events);
+                desktop.Shown += (ds, de) =>
+                {
+                    if (!string.IsNullOrEmpty(cylonMp3))
+                    {
+                        Task.Run(() => PlaySingleMp3(cylonMp3, "hydra_cylon"));
+                    }
+                };
                 desktop.FormClosed += (ds, de) =>
                 {
                     if (_session.CurrentState == SessionState.Restarting)
@@ -378,6 +428,58 @@ namespace Hydra
             };
             mountTimer.Start();
         }
+
+        private static string ResolveAudioAsset(string moodsDir, MediaCuratorDriver mediaDriver, string fileName)
+        {
+            string oneDriveCandidate = Path.Combine(moodsDir, fileName);
+            if (File.Exists(oneDriveCandidate)) return oneDriveCandidate;
+
+            string driverCandidate = mediaDriver.ResolveSoundAssetPath(fileName);
+            if (!string.IsNullOrEmpty(driverCandidate) && File.Exists(driverCandidate)) return driverCandidate;
+
+            string localAsset = ResolveAssetFile("sounds", fileName);
+            if (!string.IsNullOrEmpty(localAsset) && File.Exists(localAsset)) return localAsset;
+
+            localAsset = ResolveAssetFile("audio", fileName);
+            if (!string.IsNullOrEmpty(localAsset) && File.Exists(localAsset)) return localAsset;
+
+            return string.Empty;
+        }
+
+        private static void PlaySingleMp3(string path, string alias)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+            try
+            {
+                mciSendString($"close {alias}", null, 0, IntPtr.Zero);
+                long err = mciSendString($"open \"{path}\" alias {alias}", null, 0, IntPtr.Zero);
+                if (err == 0)
+                {
+                    mciSendString($"play {alias} wait", null, 0, IntPtr.Zero);
+                    mciSendString($"close {alias}", null, 0, IntPtr.Zero);
+                    return;
+                }
+            }
+            catch { }
+
+            try
+            {
+                string escaped = path.Replace("'", "''");
+                var psi = new ProcessStartInfo("powershell",
+                    $"-NoProfile -WindowStyle Hidden -Command \"Add-Type -AssemblyName presentationCore; $p = New-Object System.Windows.Media.MediaPlayer; $p.Open([uri]'{escaped}'); $p.Volume = 1.0; $p.Play(); Start-Sleep -Milliseconds 6800; $p.Stop()\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    proc?.WaitForExit(7500);
+                }
+            }
+            catch { }
+        }
+
+
         private void PlayAudioChainAsync(string firstPath, string secondPath)
         {
             Task.Run(() =>

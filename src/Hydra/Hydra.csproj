@@ -126,6 +126,9 @@
     <Compile Include="TerminalControl.Designer.cs">
       <DependentUpon>TerminalControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="UserProfileView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <EmbeddedResource Include="Desktop.resx">
       <DependentUpon>Desktop.cs</DependentUpon>
     </EmbeddedResource>
