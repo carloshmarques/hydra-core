@@ -3,7 +3,7 @@
 
 <div align="center">
     <a href="https://github.com">
-    <img width="100%" src="assets/img/hydra-logo.svg" alt="hydra-core logo">
+    <img width="100%" src="assets/img/svg/hydra-logo.svg" alt="hydra-core logo">
   </a>
 
   <br><br>
